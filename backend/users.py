@@ -306,6 +306,12 @@ def guard_incoming(raw: bytes, current: bytes | None = None) -> bytes:
         elif mine and mine.get("admin") and not u.get("admin") and u.get("hash") == mine.get("hash"):
             out[k] = dict(u, admin=True)
             kept += 1
+    # an admin account is never dropped by a copy that lacks it (a server restarted with an older
+    # accounts file sent it on, and the admin could not sign in again, 28 Nov 2026)
+    for k, mine in cur.items():
+        if k not in out and mine.get("admin") and mine.get("hash"):
+            out[k] = mine
+            kept += 1
     if not kept:
         return raw
     print(f"[users] kept {kept} password account(s) a copy without a password would have replaced", flush=True)

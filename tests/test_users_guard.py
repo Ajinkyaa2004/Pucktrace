@@ -45,5 +45,9 @@ check("an ordinary copy passes through unchanged", U.guard_incoming(theirs, here
 theirs = json.dumps({"users": {"actorix": admin}}).encode()
 check("a removal on the other server stays a removal", "neha" not in json.loads(U.guard_incoming(theirs, here))["users"])
 
+# a copy without the admin account at all (an older file from a restarted server): the admin stays
+theirs = json.dumps({"users": {"neha": dict(name="Neha", admin=False, v=2, name_only=True)}}).encode()
+check("an admin account missing from the copy is kept", "actorix" in json.loads(U.guard_incoming(theirs, here))["users"])
+
 print("\nALL PASS" if not failures else f"\n{len(failures)} FAILED")
 sys.exit(1 if failures else 0)
