@@ -23,6 +23,14 @@ LEAGUES = [
     dict(match=re.compile(r"\bLHEQ\b|Quebec M1[35] AAA (?:Elite|Hockey League|Releve|Relève)", re.I), site="masculin.lheq.ca",
          name="LHEQ (Ligue de hockey d'excellence du Québec)", url="https://masculin.lheq.ca/fr/schedule", tz="America/Toronto", tz_name="Québec",
          pdf="https://pdf.play.spordle.com/game/"),
+    # the same league platform, the same bot check: Winnipeg's girls' AAA league and two tournaments
+    dict(match=re.compile(r"\bWinnipeg AAA\b.*\b(?:Girls|Female|Women)\b|\bWinnipeg (?:Girls|Female)", re.I),
+         site="winnipeggirlswomenshockey.com", name="Winnipeg Girls & Women's Hockey (AAA)",
+         url="https://winnipeggirlswomenshockey.com/schedule", tz="America/Winnipeg", tz_name="Winnipeg"),
+    dict(match=re.compile(r"Winnipeg Jets AAA Classic|Elite Classic", re.I), site="eliteclassic.ca",
+         name="Winnipeg Jets AAA Elite Classic", url="https://eliteclassic.ca/schedule", tz="America/Winnipeg", tz_name="Winnipeg"),
+    dict(match=re.compile(r"Western Canada Showdown", re.I), site="westerncanadashowdown.com",
+         name="Western Canada Showdown", url="https://westerncanadashowdown.com/schedule", tz="America/Edmonton", tz_name="Alberta"),
     dict(match=re.compile(r"\bWinnipeg AAA\b", re.I), site="winnipegaaa.com", name="Winnipeg AAA Hockey",
          url="https://winnipegaaa.com/schedule", tz="America/Winnipeg", tz_name="Winnipeg"),
 ]
