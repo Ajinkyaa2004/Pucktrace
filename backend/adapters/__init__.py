@@ -335,6 +335,14 @@ def decide(parsed: dict, cands: list) -> dict:
         near = [c for c in timed if close(c)]
         if len(timed) >= 2 and len(near) == 1:
             strong_ones = near
+        elif len(near) >= 2 and len(near) == len(timed):
+            # two games of the pair an hour apart (Hamilton Steel - Burlington Eagles U12 AAA, 2209143:
+            # 6:30 and 7:30 pm): the one at the header's minute is the game, when the others are
+            # clearly later or earlier (45 min or more; closer than that, the analyst picks)
+            off = lambda c: abs((_dt.datetime.fromisoformat(c["start_utc"]) - hu).total_seconds())
+            exact = [c for c in near if off(c) <= 900]
+            if len(exact) == 1 and all(off(c) >= 2700 for c in near if c is not exact[0]):
+                strong_ones = exact
     # Home-and-home series: the same two teams on consecutive days. Tie-break by
     # 1) home/away orientation matching the header, 2) the adapter's preferred date
     # (HockeyTech: the day before, since header dates are UTC). Still ambiguous -> Check.

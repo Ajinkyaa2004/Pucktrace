@@ -78,6 +78,7 @@ def _tokens(name):
     s = strip_accents(name).lower()
     s = re.sub(r",?\s*\b(a\.\s?s\.|z\.\s?s\.|s\.\s?r\.\s?o\.|o\.\s?s\.|e\.\s?v\.|gmbh|ry)\s*$", "", s)   # company suffixes
     s = re.sub(r"\bacha\s*(?:[1-3]|i{1,3})?\b|^\s*[mw]d\s?[1-3]\b", " ", s)   # ACHA division tags: "ACHA II", "MD2 ..."
+    s = re.sub(r"\b(\d{1,2})u(aaa|aa)\b", r"\1u \2", s)    # age and level written together: "Icemen 13UAAA", "Mustangs 14UAA"
     ages = {next(g for g in m.groups() if g) for m in AGE_RE.finditer(s)}
     if any(len(a) <= 2 for a in ages):          # "San Jose Jr Sharks 2014 12U": the age group wins
         ages = {a for a in ages if len(a) <= 2}

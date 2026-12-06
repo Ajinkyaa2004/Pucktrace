@@ -63,9 +63,31 @@ class SportsAdmin(Adapter):
         running = [tid for tid, t in tours.items() if tid not in near and t.get("dates") and t["dates"][0] <= parsed["date"]
                    and "test" not in (t.get("name") or "").lower()]
         near = near + sorted(running, key=lambda tid: -len(tours[tid].get("dates", [])))
-        pages = await asyncio.gather(*[get_text(SCHED.format(tid=tid), ttl=1800) for tid in near[:30]])
-        out = []
+        # the header's own league first ('Denmark U19' -> the U19 tournaments), then the rest, a few
+        # pages at a time: 30 schedule pages at once made the site answer none of them (Vojens U19 -
+        # Aalborg U19 and Rungsted - Gentofte found nothing on the office PC)
+        rel = relevance(parsed)
+        near = sorted(near[:30], key=lambda tid: -rel(tours[tid].get("name") or ""))
+        out, sem = [], asyncio.Semaphore(6)
+
+        async def one(tid):
+            async with sem:
+                return await get_text(SCHED.format(tid=tid), ttl=1800)
+        first = [tid for tid in near if rel(tours[tid].get("name") or "") > 0] or near[:8]
+        rest = [tid for tid in near if tid not in first]
+        for batch in (first, rest):
+            if not batch:
+                continue
+            pages = await asyncio.gather(*[one(tid) for tid in batch], return_exceptions=True)
+            self._read(batch, pages, tours, parsed, out)
+            if out:
+                break
+        return out
+
+    def _read(self, near, pages, tours, parsed, out):
         for tid, page in zip(near, pages):
+            if isinstance(page, Exception):
+                continue
             if not page:
                 continue
             tname, games = parse_schedule(page)
@@ -78,7 +100,30 @@ class SportsAdmin(Adapter):
                 score_candidate(cand, parsed, cand["league"])
                 if min(cand["team_scores"]) >= 0.6:
                     out.append(cand)
-        return out
+
+
+def relevance(parsed):
+    """How well a tournament's name fits the header: its age group ('U19'), women's or men's senior
+    league, Metal Ligaen, or a division. 0 = nothing in common (still read, after the others)."""
+    text = " ".join([parsed.get("comp") or "", parsed.get("t1") or "", parsed.get("t2") or ""]).lower()
+    ages = set(re.findall(r"\bu\s?(\d{2})\b", text))
+    women = bool(re.search(r"\(w\)|women|kvinde|ladies|girls|pige", text))
+    words = [w for w in ("metal", "division", "oldboys", "mhl", "skåne") if w in text]
+    if "denmark2" in text.replace(" ", "") or "denmark 2" in text:
+        words.append("division")
+
+    def rel(name):
+        n = name.lower()
+        r = 0
+        if ages and any(f"u{a}" in n.replace(" ", "") for a in ages):
+            r += 2
+        if women and ("kvinde" in n or "pige" in n):
+            r += 2
+        r += sum(1 for w in words if w in n)
+        if not ages and not women and re.search(r"\bu\d{1,2}\b|kvinde|pige", n):
+            r -= 1                       # a senior header: youth and women's tournaments last
+        return r
+    return rel
 
 
 async def harvest(lo=2280, hi=2480, season="2026-2027"):

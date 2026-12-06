@@ -1,4 +1,4 @@
-"""High-school leagues on SportsEngine sites (wisconsinprephockey.net): the league's day schedule
+"""High-school leagues on SportsEngine sites (wisconsinprephockey.net boys and girls, legacy.hockey for Minnesota): the league's day schedule
 lists every game of a date with its game page, which is the game sheet (score by period, goals,
 penalties, both line-ups):
 
@@ -17,9 +17,16 @@ from ..fetch import get_text
 from .base import Adapter, header_utc, score_candidate
 
 SITES = [
-    # boys varsity; the girls' league is a separate league instance (not added yet)
+    # boys varsity
     dict(match=re.compile(r"United States High School,? Wisconsin(?!.*\(W\))", re.I), base="https://www.wisconsinprephockey.net",
          league="233007", subseason="967574", tz="America/Chicago", name="Wisconsin prep hockey (boys)"),
+    # girls varsity: Hudl's girls' headers often name no state ('United States High School (W)'); the
+    # team names decide, so a header from another state simply finds nothing here
+    dict(match=re.compile(r"United States High School(?:,? Wisconsin)?\s*\(W\)", re.I), base="https://www.wisconsinprephockey.net",
+         league="233008", subseason="967575", tz="America/Chicago", name="Wisconsin prep hockey (girls)"),
+    # Minnesota boys' varsity (MSHSL), legacy.hockey: teams written short ('Park Rapids', 'St. Paul Highland Park')
+    dict(match=re.compile(r"United States High School,? Minnesota(?!.*\(W\))", re.I), base="https://www.legacy.hockey",
+         league="230869", subseason="963021", tz="America/Chicago", name="Minnesota high school hockey (MSHSL, boys)"),
 ]
 ROW = re.compile(r"<tr\b.*?</tr>", re.S | re.I)
 GAME = re.compile(r"href=['\"]((?:https?://[^'\"]+)?/game/show/(\d+))")
@@ -28,8 +35,12 @@ TAG = re.compile(r"<[^>]+>")
 NUM = re.compile(r">\s*(\d{1,2})\s*<")
 
 
+def sites_for(parsed: dict) -> list[dict]:
+    return [s for s in SITES if s["match"].search(parsed.get("comp") or "")]
+
+
 def site_for(parsed: dict) -> dict | None:
-    return next((s for s in SITES if s["match"].search(parsed.get("comp") or "")), None)
+    return next(iter(sites_for(parsed)), None)
 
 
 def local_dates(parsed: dict, tz: str) -> list[str]:
@@ -65,9 +76,8 @@ class SportsEngine(Adapter):
         return site_for(parsed) is not None
 
     async def find(self, parsed, tm, kb):
-        s = site_for(parsed)
         out, seen = [], set()
-        for day in local_dates(parsed, s["tz"]):
+        for s, day in [(s, day) for s in sites_for(parsed) for day in local_dates(parsed, s["tz"])]:
             y, m, d = day.split("-")
             url = f"{s['base']}/schedule/day/league_instance/{s['league']}/{y}/{int(m)}/{int(d)}?subseason={s['subseason']}"
             page = await get_text(url, ttl=900, timeout=30)

@@ -8,6 +8,30 @@ $Repo = 'Ajinkyaa2004/Hudl'
 try { [System.Net.WebRequest]::DefaultWebProxy.Credentials = [System.Net.CredentialCache]::DefaultNetworkCredentials } catch {}
 function Log($m) { Add-Content "$Root\logs\update.log" ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) }
 function Health { try { Invoke-RestMethod -UseBasicParsing -TimeoutSec 8 'http://127.0.0.1:8000/api/healthz' } catch { $null } }
+# 'passed', 'failed' or 'pending' for the Tests workflow on a commit ('passed' too when GitHub has
+# no check for it 30 minutes after the push, or can't be asked: the updater never stalls for good)
+function Tests($sha) {
+    try {
+        $h = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'pucktrace-updater' }
+        $runs = (Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 "https://api.github.com/repos/$Repo/commits/$sha/check-runs?check_name=tests" -Headers $h).check_runs
+        if ($runs -and $runs.Count -gt 0) {
+            $r = $runs | Sort-Object started_at -Descending | Select-Object -First 1
+            if ($r.status -ne 'completed') { return 'pending' }
+            if ($r.conclusion -eq 'success') { return 'passed' }
+            if ($r.conclusion -in @('cancelled', 'skipped')) { return 'pending' }
+            return 'failed'
+        }
+        $c = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 "https://api.github.com/repos/$Repo/commits/$sha" -Headers $h
+        $d = $c.commit.committer.date
+        if ($d -isnot [datetime]) { $d = [datetime]::Parse([string]$d, [Globalization.CultureInfo]::InvariantCulture) }
+        $age = ((Get-Date).ToUniversalTime() - $d.ToUniversalTime()).TotalMinutes
+        if ($age -lt 30) { return 'pending' }
+        return 'passed (no check on GitHub)'
+    } catch {
+        Log "test check on GitHub failed: $($_.Exception.Message)"
+        return 'passed (GitHub not asked)'
+    }
+}
 function StopServer {
     Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like '*backend.app*' } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
@@ -33,7 +57,19 @@ try {
     if ($short -eq $current) { exit 0 }
     if ((Test-Path "$Root\bad_version.txt") -and ((Get-Content "$Root\bad_version.txt" -Raw).Trim() -eq $short)) { exit 0 }   # failed to start before: wait for a newer one
 
-    Log "new version $short (running $current)"
+    # Only a version whose tests passed on GitHub (.github/workflows/tests.yml): a failing check is
+    # skipped until a newer version comes; while the check still runs, wait for the next round. If no
+    # check ever appears (GitHub Actions down), the version is taken 30 minutes after it was pushed.
+    $tests = Tests $sha
+    if ($tests -eq 'failed') {
+        if (-not ((Test-Path "$Root\failed_tests.txt") -and ((Get-Content "$Root\failed_tests.txt" -Raw).Trim() -eq $short))) {
+            Log "version $short failed its tests on GitHub: not installed"; Set-Content "$Root\failed_tests.txt" $short
+        }
+        exit 0
+    }
+    if ($tests -eq 'pending') { Remove-Item $etagFile -ErrorAction SilentlyContinue; exit 0 }   # ask again next round
+
+    Log "new version $short (running $current, tests: $tests)"
     # wait (up to 4 minutes) until nobody is mid-search
     for ($i = 0; $i -lt 24; $i++) {
         $h = Health

@@ -71,5 +71,21 @@ check("JV header: the varsity game is not the answer",
       not (d["verdict"] == "found" and "2998572" in d["best"]["url"]), str((d["verdict"], (d["best"] or {}).get("url"))))
 
 
+# Two games of the same pair an hour apart, both with results (2209143 Hamilton Steel - Burlington
+# Eagles U12 AAA, header 02:30 Moscow = 23:30 UTC): the one at the header's minute, not Pick one.
+p = lookup.parse_header("[2209143] Hamilton Steel U12 AAA - Burlington Eagles U12 AAA | OMHA U12 AAA West | 2026-12-02 02:30:00")
+cs = [cand(p, "Hamilton Steel U12 AAA", "Burlington Eagles U12 AAA", "2026-12-01T23:30", 3208747, "3-2", "OMHA U12 AAA West"),
+      cand(p, "Hamilton Steel U12 AAA", "Burlington Eagles U12 AAA", "2026-12-02T00:30", 3208820, "1-4", "OMHA U12 AAA West")]
+d = decide(p, copy.deepcopy(cs))
+check("an hour apart: the game at the header's minute is Found",
+      d["verdict"] == "found" and "3208747" in d["best"]["url"], str((d["verdict"], (d["best"] or {}).get("url"))))
+# ...but 15 minutes apart (Fort Frances - Dryden, 2302358: two entries 23:30 and 23:45, header 00:30) stays Pick one
+p = lookup.parse_header("[2302358] Fort Frances High 0 - 0 Dryden Eagles | Hockey Canada Women | 2026-12-02T03:30:00 | RL:8")
+cs = [cand(p, "Fort Frances High", "Dryden Eagles", "2026-12-01T23:30", 3186117, "2-1", "NWO"),
+      cand(p, "Fort Frances High", "Dryden Eagles", "2026-12-01T23:45", 3186671, "2-1", "NWO")]
+d = decide(p, copy.deepcopy(cs))
+check("two copies 15 minutes apart, neither at the header's minute: still Pick one", d["verdict"] != "found",
+      str((d["verdict"], (d["best"] or {}).get("url"))))
+
 print("\nALL PASS" if not failures else f"\n{len(failures)} FAILED")
 sys.exit(1 if failures else 0)

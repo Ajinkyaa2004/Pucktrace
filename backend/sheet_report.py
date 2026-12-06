@@ -24,6 +24,15 @@ V_CANT, V_NONE = ("Cannot check yet (analyst used a screenshot or has no link ye
 V_OTHER = "Found on a different website from the analyst (not compared)"
 
 
+# an analyst link that is a team, roster, schedule or player page (no single game): nothing to compare
+# a found report with (the London/Niagara and Cleveland/Windy City 'wrong' verdicts were such links)
+NOT_A_GAME = re.compile(r"/(?:teams?|rosters?|roster|schedules?|scoreboard|standings|calendar|players?)(?:/|$|\?)|playerpage\.php|/team/\d+/", re.I)
+
+
+def is_game_link(u: str) -> bool:
+    return bool(u) and not NOT_A_GAME.search(re.sub(r"[?#].*$", "", u))
+
+
 def _plain(u: str) -> str:
     return re.sub(r"[?#].*$", "", (u or "").strip().lower()).rstrip("/").replace("://www.", "://")
 
@@ -76,7 +85,7 @@ def verdicts(log: list[dict], progress: Path = PROGRESS) -> list[list]:
     for mid, g in games.items():
         p = prog.get(mid)
         link = first_url(p.get("link")) if p else None
-        real = bool(link) and domain(link) not in NO_PAGE
+        real = bool(link) and domain(link) not in NO_PAGE and is_game_link(link)
         if g["found"]:
             v = (V_OK if _same(g["found"], link) else V_WRONG if _comparable(g["found"], link) else V_OTHER) if real else V_CANT
         elif real:

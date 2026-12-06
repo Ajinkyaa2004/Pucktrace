@@ -27,7 +27,9 @@ def _text(s: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s or ""))).strip()
 
 
-TAG = r"(?:[A-Z]?\d+(?:st|nd|rd|th)(?:\s*Seed)?|Seed\s*#?\s*\d+|CONS|[A-Z]\d?|Game\s*\d+\s*(?:Winner|Loser))"
+TAG = (r"(?:[A-Z]?\d+(?:st|nd|rd|th)(?:\s*Seed)?(?:\s*Game)?|Seed\s*#?\s*\d+|CONS|[A-Z]\d?|Game\s*\d+\s*(?:Winner|Loser)"
+       # playoff rows: '(2nd Seed Game)', '(Winner Game 5)', '(Loser of G3)', '(Semi 1)'
+       r"|[^()]*\b(?:seed|winner|loser|semi\w*|final\w*|champ\w*|consolation|placement|bracket|pool|qf|sf)\b[^()]*)")
 SEED = re.compile(r"^\s*\(" + TAG + r"\)\s*|\s*\(" + TAG + r"\)\s*$|^\s*\d{2}'\s*", re.I)
 
 
