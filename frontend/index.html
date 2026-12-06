@@ -1160,7 +1160,7 @@ function openPreview(i){
   if(it.facts)h+=it.facts;
   if(it.players&&it.players.length>=5)h+=playersHtml(it.players);
   h+=`<div class="frame">${shotHtml(it.preview||it.url,'',it.url)}</div>`;
-  $('#dbody').innerHTML=h;$('#dbody').scrollTop=0;wireShots($('#dbody'));wireVpn($('#dbody'));
+  $('#dbody').innerHTML=h;$('#dbody').scrollTop=0;safe(wireShots,$('#dbody'));safe(wireVpn,$('#dbody'));
   $('#drawer').classList.add('on');$('#scrim').classList.add('on');$('#drawer').setAttribute('aria-hidden','false');
   document.body.style.overflow='hidden';
   const sh=$('#dbody .shot');if(sh)sh.onclick=()=>sh.classList.toggle('zoomed');
@@ -1238,7 +1238,7 @@ async function find(){
     const none={t1:[],t2:[]};
     r.roster_check=g?await job('/rosters/start',{header:h,game:{url:g.url,league:g.league,home:g.home,away:g.away,date:g.date}}).catch(()=>none):await job('/rosters/start',{header:h}).catch(()=>none);
     if(run!==RUN)return;r._rosLoading=false;
-    const old=$('#ros-sec');if(old){const t=document.createElement('div');t.innerHTML=rosterSection(r,st);const n=t.firstElementChild;n.style.animation='rise .27s var(--ease-out)';if(old.classList.contains('open'))n.classList.add('open');old.replaceWith(n);wireShots(n)}
+    const old=$('#ros-sec');if(old){const t=document.createElement('div');t.innerHTML=rosterSection(r,st);const n=t.firstElementChild;n.style.animation='rise .27s var(--ease-out)';if(old.classList.contains('open'))n.classList.add('open');old.replaceWith(n);safe(wireShots,n)}
     const pk=l=>((l||[]).find(x=>x.status==='verified'||x.status==='probable')||{}).url||'';
     if($('#sv_1')&&!$('#sv_1').value)$('#sv_1').value=pk(r.roster_check.t1);if($('#sv_2')&&!$('#sv_2').value)$('#sv_2').value=pk(r.roster_check.t2);
   }
@@ -1329,7 +1329,14 @@ function rosterSection(r,state){
   return `<div class="sec stagger ${fold}" id="ros-sec">${secHead('users',cls,'Rosters',cnt,fold)}<div class="bd">${ros}</div></div>`;
 }
 
+/* a mistake in one of the answer's extras (a note's buttons, a preview, the save form) must never hide
+   the answer itself: once the results are on the page they stay, and the mistake goes to the console */
 function render(r,header){
+  try{return render_(r,header)}
+  catch(e){const o=$('#out');console.error('PuckTrace render:',e);
+    if(o&&o.querySelector('.cand,.res,.note,.sec'))return;throw e}}
+function safe(f,...a){try{return f(...a)}catch(e){console.error('PuckTrace:',f.name,e)}}
+function render_(r,header){
   ITEMS=[];const p=r.parsed,auto=r.auto||{verdict:'none',candidates:[],adapters:[]};
   const savedLink=r.steps.flatMap(s=>s.links).find(l=>l.kind==='protocol');
   const found=auto.verdict==='found'?auto.best:null;
@@ -1385,7 +1392,7 @@ function render(r,header){
   }
 
   $('#out').innerHTML=h;
-  wireShots($('#out'));wireVpn($('#out'));wirePdf($('#out'));
+  safe(wireShots,$('#out'));safe(wireVpn,$('#out'));safe(wirePdf,$('#out'));
   $$('[data-copy]').forEach(b=>b.onclick=()=>copy(b.dataset.copy, b));
   /* "This one" is the analyst's deliberate choice: it is saved at once, so PuckTrace answers this game
      instantly next time and learns the team spellings and the competition's website from it */
