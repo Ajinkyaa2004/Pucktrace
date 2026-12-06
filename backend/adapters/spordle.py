@@ -63,9 +63,9 @@ def teams_on_spordle(parsed: dict) -> list[dict]:
     out = []
     for k in ("t1", "t2"):
         e = roster_links.spordle(parsed.get(k) or "")
-        # one shared game with a Spordle team doesn't put a team on Spordle: its association page,
-        # or at least two of its games there, does
-        if e and (e.get("org") or e.get("games", 0) >= 2):
+        # one game on Spordle doesn't put a team there (OHA Mavericks played one tournament on
+        # Spordle, 6 Dec 2026): at least two of its games there, or its own town's association, does
+        if e and (e.get("games", 0) >= 2 or e.get("org_from") == "name"):
             out.append(dict(e, team=parsed[k]))
     return out
 

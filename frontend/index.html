@@ -1276,7 +1276,7 @@ function blockedNote(c,k){
 function wirePdf(root){root.querySelectorAll('.pdfnum').forEach(w=>{const q=s=>w.querySelector(s),i=q('.pdfn'),o=q('.pdfo'),cp=q('.pdfc'),p=q('.pick');
   const set=()=>{const n=(i.value.match(/\d{4,}/)||[''])[0],u=n?'https://pdf.play.spordle.com/game/'+n:'';
     if(u)o.href=u;else o.removeAttribute('href');o.style.opacity=cp.style.opacity=u?'':'.55';o.style.pointerEvents=u?'':'none';
-    cp.dataset.copy=u;cp.disabled=p.disabled=!u;p.dataset.url=u};
+    cp.dataset.copy=u;cp.disabled=!u;if(p){p.disabled=!u;p.dataset.url=u}};
   i.oninput=set;set()})}
 function vpnNote(c){if(!c||!c.vpn)return '';
   return `<div class="note" style="background:var(--vi-bg,var(--s2));color:var(--tx)">${ic('shield')}<span><b>VPN needed.</b> ${esc(c.vpn)} opens only with the VPN on.${c.kind==='schedule'?' PuckTrace knows the game (teams, date, score) but not its hokej.cz page yet: find it on the schedule.':''} <span class="vpnst" data-vpn="${esc(c.vpn)}">Checking your VPN…</span></span></div>`}

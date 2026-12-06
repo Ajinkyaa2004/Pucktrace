@@ -24,3 +24,10 @@ def test_one_shared_game_is_not_enough(monkeypatch):
     monkeypatch.setitem(R._cache, "spordle", {R.key("Westfort Maroons U15 AA"): dict(org=None, games=1, last="2026-10-09")})
     p = lookup.parse_header("[1] Westfort Maroons U15 AA 0 - 0 Someone Else | Friendly match | 2026-11-22T23:00:00 | RL:8")
     assert not S.Spordle().applies(p, {}, {})
+
+
+def test_one_tournament_game_is_not_enough(monkeypatch):
+    monkeypatch.setattr(R, "links", lambda t: [])
+    monkeypatch.setitem(R._cache, "spordle", {R.key("OHA Mavericks Varsity U22 AA"): dict(org="tournoi-international-feminin-de-quebec", games=1, last="2026-02-09")})
+    p = lookup.parse_header("[2303328] OHA Mavericks Varsity U22 AA 0 - 0 Sno-King Jr Thunderbirds 19U AAA | 2 Nations College Prep Series | 2026-12-04T20:00:00 | RL:8")
+    assert not S.Spordle().applies(p, {}, {})
