@@ -27,6 +27,13 @@ LEAGUES = [
     dict(match=re.compile(r"\bWinnipeg AAA\b.*\b(?:Girls|Female|Women)\b|\bWinnipeg (?:Girls|Female)", re.I),
          site="winnipeggirlswomenshockey.com", name="Winnipeg Girls & Women's Hockey (AAA)",
          url="https://winnipeggirlswomenshockey.com/schedule", tz="America/Winnipeg", tz_name="Winnipeg"),
+    # Canadian Crown tournaments: Cloudflare blocks every automatic reader (checked 11 Dec 2026)
+    dict(match=re.compile(r"\bCanadian Crown\b", re.I), site="canadiancrowntournaments.com", name="Canadian Crown tournaments",
+         url="https://canadiancrowntournaments.com", tz="America/Edmonton", tz_name="Alberta"),
+    # NEPSAC boys' prep (ushr.com): box scores and schedules are behind a subscription; the free
+    # pages hide the dates and the box-score links, so the analyst opens the team's schedule
+    dict(match=re.compile(r"New England Prep School Athletic Council(?!.*\(W\))|\bNEPSAC\b(?!.*\(W\))", re.I), site="ushr.com",
+         name="NEPSAC prep hockey (USHR)", url="https://www.ushr.com/neprep/scores", tz="America/New_York", tz_name="Eastern"),
     dict(match=re.compile(r"Winnipeg Jets AAA Classic|Elite Classic", re.I), site="eliteclassic.ca",
          name="Winnipeg Jets AAA Elite Classic", url="https://eliteclassic.ca/schedule", tz="America/Winnipeg", tz_name="Winnipeg"),
     dict(match=re.compile(r"Western Canada Showdown", re.I), site="westerncanadashowdown.com",

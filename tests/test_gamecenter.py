@@ -38,7 +38,14 @@ check("TimeToScore AGHF game 80541: the girls' federation game center",
 check("TimeToScore THF: tier1hockeyfederation.com", G.link(T.format(g=94943), "THF 16U") == "https://www.tier1hockeyfederation.com/gamecenter-widget/?game=94943&league=5")
 check("NGHL Blue division: its own page", "game-center-blue" in (G.link(T.format(g=86980), "NGHL - Blue 19U") or ""))
 check("USPHL Premier", G.link("https://stats.usphl.timetoscore.com/oss-scoresheet?game_id=26155&mode=display", "Premier Junior") == "https://usphl.com/premier/game-center/?game_id=26155")
-check("a TimeToScore league without a known site: none", G.link("https://stats.caha.timetoscore.com/oss-scoresheet?game_id=1&mode=display", "CAHA 14U AA") is None)
+check("CAHA: every game of the caha host on CAHA's game center (analysts' links: cahaweb …/gamecenter/?game=N)",
+      G.link("https://stats.caha.timetoscore.com/oss-scoresheet?game_id=64323&mode=display", "TINSELTOWN Thanksgiving 13U AAA")
+      == "https://cahaweb.wpenginepowered.com/gamecenter/?game=64323&league=5&season=33")
+check("Black Bear game without a known league: AHF's game center, which shows any blackbear game",
+      G.link("https://stats.blackbear.timetoscore.com/oss-scoresheet?game_id=82969&mode=display", "")
+      == "https://atlantichockeyfederation.com/gamecenter-2526/?game=82969&league=4")
+check("a TimeToScore host without a known site: none", G.link("https://stats.cna.timetoscore.com/oss-scoresheet?game_id=1&mode=display", "Weekend Hockey Nov 12U A") is None)
+check("USHL: game center on ushl.com", G.link("https://lscluster.hockeytech.com/game_reports/official-game-report.php?client_code=ushl&game_id=99", "United States Hockey League 2026-27") == "https://ushl.com/ht/#/game-center/99")
 
 print("\nALL PASS" if not failures else f"\n{len(failures)} FAILED")
 sys.exit(1 if failures else 0)

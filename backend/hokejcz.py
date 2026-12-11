@@ -135,15 +135,19 @@ def learn_pick(kb: dict, url: str, ch_id: str, comp_id: str) -> bool:
     return True
 
 
-def anchors_from_sheet(rows, log=print) -> dict:
+def anchors_from_sheet(rows, log=print, known=None) -> dict:
     """{competition id: [[ceskyhokej id, hokej.cz id], ...]} from RTT sheet rows whose link is a
-    hokej.cz match: each row's game is looked up on ceskyhokej.cz by date and teams."""
+    hokej.cz match: each row's game is looked up on ceskyhokej.cz by date and teams.
+    Links matched at an earlier Apply (`known` hokej.cz ids) are not looked up again: one request
+    per competition and row, one after the other, made the 11 Dec Apply wait over 20 minutes."""
     import asyncio, httpx
     from .adapters import ceskyhokej as C
     from .adapters.base import team_similarity
     from .fetch import UA
+    known = set(known or ())
     todo = [(p, int(m.group(1))) for p, url in rows
-            if url and (m := re.search(r"(?:^|//|www\.)hokej\.cz/zapas/(\d+)", url))]
+            if url and (m := re.search(r"(?:^|//|www\.)hokej\.cz/zapas/(\d+)", url)) and int(m.group(1)) not in known]
+    log(f"hokej.cz: {len(todo)} new sheet links to match")
 
     async def run():
         out = {}

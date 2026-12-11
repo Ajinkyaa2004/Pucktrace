@@ -21,8 +21,11 @@
   "ohl": "https://chl.ca/ohl/gamecentre/{id}/",
   "ojhl": "https://www.ojhl.ca/stats/game-center/{id}",
   "pjhlbc": "https://www.pjhl.net/stats/game-center/{id}",
+  "pwhl": "https://www.thepwhl.com/en/stats/game-summary/{id}",
   "sjhl": "https://www.sjhl.ca/stats/game-center/{id}",
+  "smaaahl": "https://www.smaaahl.com/stats/game-center/{id}",
   "sphl": "https://www.thesphl.com/stats/game-center/{id}",
+  "ushl": "https://ushl.com/ht/#/game-center/{id}",
   "vijhl": "https://www.vijhl.com/stats/game-center/{id}",
   "whl": "https://chl.ca/whl/gamecentre/{id}/",
   "wijhl": "https://www.wijhl.com/stats/game-center/{id}"
@@ -76,6 +79,7 @@
   "sphl|huntsville havoc 2026-2027 regular season": "https://www.thesphl.com/stats/game-center/{id}",
   "vijhl|vancouver island junior hockey league 2026-2027 regular season": "https://www.vijhl.com/stats/game-center/{id}",
   "whl|western hockey league 2026 - 27 regular season": "https://chl.ca/whl/gamecentre/{id}/",
-  "wijhl|100 mile house wranglers 2026-2027 wijhl regular season": "https://www.wijhl.com/stats/game-center/{id}"
+  "wijhl|100 mile house wranglers 2026-2027 wijhl regular season": "https://www.wijhl.com/stats/game-center/{id}",
+  "hockeyalberta|FIRESTARTERTOURNAMENT 2026 Firestarter U18 AAA": "https://www.firestartertournament.ca/stats/game-center/{id}"
  }
 }

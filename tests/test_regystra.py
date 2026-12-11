@@ -72,5 +72,32 @@ for raw, want in [("(2nd Seed Game) Cleveland Barons Elite", "Cleveland Barons E
     got = R.clean_team(raw)
     check(f"clean_team({raw!r})", got == want, got)
 
+# Premier Ice Prospects runs the same portal (CWENCH Windy City Girls Elite, Dec 2026): header
+# 2303857 got a Spordle note instead of the game
+import asyncio as _a
+from backend import lookup as _L
+from backend.adapters import decide as _decide
+PIP = (pathlib.Path(__file__).parent / "fixtures" / "premiericeprospects_19u.html").read_text()
+CARD = ('<a href="https://my.premiericeprospects.com/tournaments/2d77734c-bb27-4250-986d-89a242493dd0" class="x"> '
+        '<img src="x.png" alt="2026 CWENCH Windy City Girls Elite"> <span>Dec 04, 2026 </span> <span>Illinois, US</span></a>')
+SCHED = '<select><option data-url="https://x/schedules?division=82"> 19U JETSPEED </option></select>'
+
+
+async def _fake(url, **k):
+    if "premiericeprospects.com/tournaments/2d77734c" in url:
+        import json as _j
+        return _j.dumps({"html": PIP}) if "division=" in url else SCHED
+    if url.endswith("premiericeprospects.com/tournaments"):
+        return CARD
+    return ""
+R.get_text = _fake
+_p = _L.parse_header("[2303857] Seattle Red Hawks U19 AA - Indiana Elite 19U | CCM Windy City Tournament | 2026-12-04 19:00:00")
+_tm = {"t1n": {"best": None}, "t2n": {"best": None}}
+_d = _decide(_p, _a.run(R.Regystra().find(_p, _tm, {})))
+check("Premier Ice Prospects portal: Seattle Red Hawks - Indiana Elite is Found",
+      _d["verdict"] == "found" and (_d["best"] or {}).get("url", "").endswith("/games/1406212f-6169-4830-9074-1df7668717aa/show"),
+      str((_d["verdict"], (_d["best"] or {}).get("url"), [c.get("reasons") for c in _d.get("candidates", [])][:1])))
+check("its site is premiericeprospects", (_d["best"] or {}).get("site") == "my.premiericeprospects.com")
+
 print("\nALL PASS" if not failures else f"\n{len(failures)} FAILED")
 sys.exit(1 if failures else 0)

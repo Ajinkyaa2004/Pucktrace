@@ -45,6 +45,11 @@ TTS_SITES = {
     ("blackbear", "thf"): "https://www.tier1hockeyfederation.com/gamecenter-widget/?game={id}&league=5",
     ("blackbear", "aghf"): "https://atlanticgirlshockeyfederation.com/gamecenter-2526/?game={id}&league=3",
     ("blackbear", "nghl"): "https://nghlhockey.com/game-center-red/?game={id}",
+    # CAHA's game center shows every game of its TimeToScore host (CAHA, SCAHA, Norcal, Tinseltown...)
+    ("caha", ""): "https://cahaweb.wpenginepowered.com/gamecenter/?game={id}&league=5&season=33",
+    # any other Black Bear game (a league not listed, or found live without its league name):
+    # AHF's game center renders every game of the blackbear host (checked with a THF game)
+    ("blackbear", ""): "https://atlantichockeyfederation.com/gamecenter-2526/?game={id}&league=4",
     ("usphl", "ncdc"): "https://usphl.com/ncdc/game-center/?game_id={id}",
     ("usphl", "premier"): "https://usphl.com/premier/game-center/?game_id={id}",
     ("usphl", "elite"): "https://usphl.com/elite/game-center/?game_id={id}",
@@ -57,7 +62,8 @@ def link(report_url: str, league: str = "") -> str | None:
     t = TTS.search(report_url or "")
     if t:
         first = (league or "").strip().split(" ")[0].lower()
-        url = TTS_SITES.get((t.group(1).lower(), first))
+        host = t.group(1).lower()
+        url = TTS_SITES.get((host, first)) or TTS_SITES.get((host, ""))
         if url and first == "nghl" and re.search(r"\bblue\b", league or "", re.I):
             url = url.replace("game-center-red", "game-center-blue")      # NGHL's Blue division page
         return url.replace("{id}", t.group(2)) if url else None

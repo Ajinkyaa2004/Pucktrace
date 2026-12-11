@@ -77,6 +77,7 @@ def canonical(url: str):
         ("tts-blackbear", r"atlanticgirlshockeyfederation\.com/.*[?&]game=(\d+)"),
         ("tts-caha", r"stats\.caha\.timetoscore\.com/.*game_id=(\d+)"),
         ("tts-caha", r"norcalpuck\.com/live/(\d+)"),
+        ("tts-caha", r"(?:cahaweb\.wpenginepowered|caha)\.com/gamecenter/?\?(?:.*&)?game=(\d+)"),   # CAHA's game center, same id
         ("ncaa", r"ncaa\.com/game/(\d+)"),           # NorCalPuck shows CAHA Time To Score games by the same id
         ("tts-asec", r"stats\.asec\.timetoscore\.com/.*game_id=(\d+)"),
         ("tts-cna", r"stats\.cna\.timetoscore\.com/.*game_id=(\d+)"),

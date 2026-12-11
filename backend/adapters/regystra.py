@@ -1,4 +1,4 @@
-"""Regystra tournament portals (my.200x85.com: CCM Denver, Howies Hometown Cup, Boom Boom Cup,
+"""Regystra tournament portals (my.200x85.com and my.premiericeprospects.com: CCM Denver, CWENCH Windy City Girls Elite, Howies Hometown Cup, Boom Boom Cup,
 Savannah Showdown, KSL, Klevr ...). The portal lists its tournaments with start date and state;
 each division's schedule comes as JSON (an HTML table) when asked with X-Requested-With.
 Report: https://{portal}/tournaments/{uuid}/games/{game uuid}/show. Portals: data/regystra_portals.json."""
@@ -133,6 +133,7 @@ class Regystra(Adapter):
         for p in cfg["portals"]:
             host = p["host"]
             for t in parse_tournaments(await get_text(f"https://{host}/tournaments", ttl=6 * 3600)):
+                t["host"] = host
                 start = datetime.date.fromisoformat(t["start"])
                 if start - datetime.timedelta(days=1) <= d <= start + datetime.timedelta(days=6):
                     jobs.append(self._tournament_games(host, t, parsed, p.get("names")))
@@ -157,7 +158,7 @@ class Regystra(Adapter):
                 league = f"{t['name']} {div}"
                 if not exact:
                     league = re.sub(r"\b(?:u\s?\d{1,2}|\d{1,2}\s?u)\b", "", league, flags=re.I)
-                cand = dict(source=self.name, site=self.site, league=league, home=g["home"], away=g["away"],
+                cand = dict(source=self.name, site=t.get("host") or self.site, league=league, home=g["home"], away=g["away"],
                             date=g["date"], score=g["score"], status=g["status"], kind="protocol", adapter=self.name,
                             url=g["url"], start_utc=local_to_utc(g["date"], g["time"], tz))
                 score_local(cand, parsed, f"{age} {div}" if exact else " ", tz)

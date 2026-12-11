@@ -24,8 +24,17 @@
     "NCYH Jr. Eagles": "Northern Colorado Eagles",
     "NCYH Jr Eagles": "Northern Colorado Eagles"
    }
-  }
- ],
+  },
+{
+"host": "my.premiericeprospects.com",
+"comp": [
+"windy city",
+"premier ice prospects",
+"cwench"
+],
+"names": {}
+}
+],
  "state_tz": {
   "Alabama": "America/Chicago",
   "Arizona": "America/Phoenix",

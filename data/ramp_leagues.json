@@ -10,6 +10,9 @@
    "discover": "/division/0/34779/masterschedule"},
   {"name": "Ottawa 67's AA", "site": "https://www.ottawa67saa.org", "tz": "America/Toronto", "context": "",
    "comp": [], "teams": ["ottawa jr. 67", "ottawa 67"],
-   "pages": [{"path": "/team/14604/0/0/399526/masterschedule", "cat": 0, "div": 14803}]}
+   "pages": [{"path": "/team/14604/0/0/399526/masterschedule", "cat": 0, "div": 14803}]},
+  {"name": "Waterloo USA/Canada Cup", "site": "https://www.owha.on.ca", "tz": "America/Toronto", "context": "(W)",
+   "comp": ["usa/canada cup", "usa canada cup", "usa-canada cup"], "from": "2026-12-03", "to": "2026-12-07",
+   "classic": {"host": "https://www.owha.on.ca", "aid": 3133, "sid": 14440}}
  ]
 }

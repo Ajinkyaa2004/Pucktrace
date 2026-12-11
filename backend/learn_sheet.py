@@ -240,7 +240,8 @@ def apply(pl: dict, block=(), log=print) -> dict:
             log(f"teamlinkt: {e}")
     from .hokejcz import anchors_from_sheet
     have = kb.setdefault("hokejcz_anchors", {})
-    for cid, pairs in anchors_from_sheet(rows, log=log).items():
+    known = {x[1] for pairs in have.values() for x in pairs}
+    for cid, pairs in anchors_from_sheet(rows, log=log, known=known).items():
         have[cid] = sorted({tuple(x) for x in have.get(cid, [])} | {tuple(x) for x in pairs})
         have[cid] = [list(x) for x in have[cid]]
     n = write_aliases(learned, block)
