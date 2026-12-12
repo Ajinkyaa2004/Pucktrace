@@ -1861,6 +1861,11 @@ def _job_start(key: str, factory, on_done=None, who: str = "", header: str = "")
         try:
             async with _JOB_SEM:
                 j["result"] = await _WORKERS.run(factory)
+            try:                                  # a report link the site no longer shows (OWHA gamesheets)
+                from . import sitecheck
+                await sitecheck.apply(j["result"])
+            except Exception as e:
+                print("[sitecheck]", type(e).__name__, e, flush=True)
             try:                                  # the league site's game page next to a HockeyTech report
                 from . import gamecenter
                 gamecenter.annotate(j["result"])
