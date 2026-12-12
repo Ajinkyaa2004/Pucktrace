@@ -22,6 +22,9 @@ cands = [
 ]
 shapes = {
  "blocked: Spordle + RSEQ number box": base(dict(verdict="check", candidates=cands, adapters=[], seconds=3)),
+ "owha hidden gamesheet": base(dict(verdict="check", candidates=[dict(g, site="owha.on.ca", url="https://www.owha.on.ca/division/0/14783/games",
+      report_url="https://www.owha.on.ca/division/0/14783/gamesheet/2050145", kind="schedule", blocked="owha.on.ca", hidden=True,
+      confidence=0.5, message="OWHA no longer shows gamesheets to the public: the game is #2050145 on the division's games page.")], adapters=[], seconds=1)),
  "found": base(dict(verdict="found", best=g, candidates=[g], adapters=[], seconds=2)),
  "found+gamecenter": base(dict(verdict="found", best=ht, candidates=[ht, g], adapters=[], seconds=2)),
  "check+vpn": base(dict(verdict="check", candidates=[cz, g], adapters=[], seconds=2)),
