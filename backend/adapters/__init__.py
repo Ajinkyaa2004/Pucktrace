@@ -257,7 +257,7 @@ _GENERIC = {"hockey", "club", "team", "junior", "jr", "elite", "academy", "white
 
 def _name_words(name: str) -> list:
     from ..lookup import strip_accents
-    return [w for w in re.findall(r"[a-z]{2,}", strip_accents(name or "").lower().replace("'", "")) if w not in _GENERIC]
+    return [w for w in re.findall(r"[a-z]{2,}", strip_accents(name or "").lower().replace("'", "").replace("\u00f8", "o")) if w not in _GENERIC]
 
 
 def same_club(a: str, b: str) -> bool:
@@ -334,7 +334,7 @@ def the_minute(parsed: dict, cands: list) -> dict | None:
     from .nations import both_national
     if both_national(parsed) and any("plays in the" in r for r in at[0].get("reasons", [])):
         return None                      # Finland U18 - USA U18 is not the U17s' game of that evening
-    return at[0] if all(lo(c) <= lo(at[0]) + 0.001 for c in cands) else None
+    return at[0] if all(lo(c) <= lo(at[0]) + 0.05 for c in cands) else None
 
 
 def last_look(parsed: dict, best: dict, cands: list) -> dict | None:
@@ -551,7 +551,7 @@ def decide(parsed: dict, cands: list) -> dict:
                     # (men's York - Waterloo and women's Waterloo - York start at the same minute: the
                     # header's home side tells them apart)
                     first = min(off_s(c, hu) for c in pool)
-                    ok = [c for c in pool if off_s(c, hu) <= max(300, first) and off_s(c, hu) <= 1200 and not _swapped(c)]
+                    ok = [c for c in pool if off_s(c, hu) <= max(300, first) and (off_s(c, hu) <= 1200 or 3000 <= off_s(c, hu) <= 4200) and not _swapped(c)]
                     strong_ones = ok if len(ok) == 1 and all(off_s(c, hu) >= 600 + off_s(ok[0], hu) or _swapped(c) for c in pool if c is not ok[0]) else []
                     if not strong_ones:
                         return dict(verdict="check", best=None, candidates=cands[:8])
