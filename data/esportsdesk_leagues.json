@@ -1,0 +1,21 @@
+{
+ "_about": "Leagues and tournaments on eSportsDesk sites ('Powered by esportsdesk.com': /leagues/schedules.cfm?clientid=..&leagueid=..). client and league are the two numbers in any of the site's links; comp: header competition words (lower case); age: what the league is for (put behind team names that carry no age group); divisions: age group per division when the event has several; names: site spelling -> header spelling; from/to: local dates of a tournament.",
+ "leagues": [
+  {"name": "Mandi Schwartz Memorial Tournament", "site": "https://www.mandischwartzmemorialtournament.com", "client": 6902, "league": 33139, "tz": "America/Regina",
+   "comp": ["mandi schwartz"], "women": true, "age": "", "from": "2026-12-09", "to": "2026-12-13",
+   "divisions": {"SCHMALZ": "U18", "SCHEIBEL": "U18", "LOVERING": "U18", "COLLINS": "U15", "LOCKWOOD": "U15"},
+   "names": {"PWM Lloydminster U18AAA Steelers": "Lloydminster Steelers U18 AAA", "U18AAA Battlefords WPD Ambulance Sharks": "Battleford Sharks U18 AAA",
+             "Swift Current Innovation Federal Credit Union Wildcats": "Swift Current Wildcats", "Westridge Construction Regina Rebels": "Regina Rebels",
+             "Edge School Female U18 Prep": "Calgary Edge School U18 Prep", "Edmonton Oilers Jr Oilers U18AAA": "Edmonton Jr. Oilers U18 AAA",
+             "Calgary Fire U18 AAA Red": "Calgary Fire Red U18 AAA", "Sutter Fund Chiefs": "Red Deer Sutter Fund Chiefs", "Notre Dame U19 Hounds": "Notre Dame Hounds U19 Prep",
+             "Notre Dame AAA Hounds": "Notre Dame Hounds Female Prep"}},
+  {"name": "Saskatchewan AA Hockey League U18", "site": "https://www.saahl.ca", "client": 6601, "league": 30337, "tz": "America/Regina",
+   "comp": ["saskatchewan aa hockey league u18", "saahl u18"], "women": false, "age": "U18 AA",
+   "names": {"Prince Albert Lake Country Coop Timberwolves": "Prince Albert Lake Country Timberwolves", "Swift Current Southwest Sports Excellence Broncos": "Swift Current Broncos",
+             "Weyburn John Hulbert Construction Wings": "Weyburn Wings", "Estevan Apex Bruins": "Estevan Bruins"}},
+  {"name": "North Eastern Alberta Junior B Hockey League", "site": "https://www.neajbhl.ca", "client": 7076, "league": 34860, "tz": "America/Edmonton",
+   "comp": ["north eastern alberta junior b", "neajbhl"], "women": false, "age": "", "names": {"Cold Lake Ice": "Cold Lake Jr B Ice"}},
+  {"name": "Alberta Junior Female Hockey League", "site": "https://www.ajfhl.ca", "client": 6807, "league": 32477, "tz": "America/Edmonton",
+   "comp": ["alberta junior female", "ajfhl"], "women": true, "age": "", "names": {}}
+ ]
+}

@@ -189,6 +189,24 @@ check("the answer does not carry the key back", "private_key" not in r.text and 
 r = c.delete("/api/admin/logkey", headers=AD)
 check("removing the key returns to the old way", r.status_code == 200 and r.json()["mode"] == "script" and "sa" not in json.loads(G.CFG.read_text()))
 
+# ---------------------------------------------------------------- a row dragged above the column names
+row = ["2026-12-19 14:46:22", "Ninad", "[2204824] Porin Assat U20 0 - 0 Lukko Rauma U20 | SM-sarja U20 | 2026-12-19T13:00:00", "Yes", "https://x/1", "hudl", 4.1, "Found", "x", "SM-sarja U20", 2204824]
+names = ["  "] + G.HEAD[1:]
+got = G.rows_from([row, names, ["2026-12-19 15:00:00"] + row[1:]])
+check("the log is read by its column names, wherever that row is (19 Dec 2026: a search sat above it)",
+      len(got) == 2 and all(r["Header"].startswith("[2204824]") and r["Result"] == "Found" for r in got) and got[0]["Time (IST)"] == row[0], str(got)[:200])
+check("the normal order still works", G.rows_from([G.HEAD, row])[0]["Match ID"] == 2204824 and G.rows_from([]) == [])
+try:
+    G.rows_from([row, row])
+    check("a log without column names is an error, not an empty log", False)
+except G.SheetError:
+    check("a log without column names is an error, not an empty log", True)
+try:
+    G.write_accuracy(SA, [])
+    check("an empty comparison never clears the Accuracy tab", False)
+except G.SheetError as e:
+    check("an empty comparison never clears the Accuracy tab", "left as it is" in str(e), str(e))
+
 print()
 print("ALL PASS" if not failures else f"{len(failures)} FAILED: " + "; ".join(failures))
 sys.exit(1 if failures else 0)

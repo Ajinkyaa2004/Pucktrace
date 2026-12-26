@@ -30,6 +30,23 @@ LEAGUES = [
     # Canadian Crown tournaments: Cloudflare blocks every automatic reader (checked 11 Dec 2026)
     dict(match=re.compile(r"\bCanadian Crown\b", re.I), site="canadiancrowntournaments.com", name="Canadian Crown tournaments",
          url="https://canadiancrowntournaments.com", tz="America/Edmonton", tz_name="Alberta"),
+    # GTHL (Toronto): the public page lists every game with its score, the game reports themselves need
+    # a GTHL login (agilex.ca "Session expired. Please log in again", checked 26 Dec 2026)
+    dict(match=re.compile(r"\bGTHL\b|Greater Toronto Hockey League", re.I), site="gthlcanada.com", name="GTHL",
+         url="https://gthlcanada.com/schedule/", tz="America/Toronto", tz_name="Toronto",
+         message="GTHL game reports open only with a GTHL login; its public schedule shows the score.",
+         todo="Open the schedule, set From and To to {date}, press Search and find {t1} vs {t2}{at}."),
+    # Erste Liga (Hungary/Romania): the site answers analysts' browsers, not PuckTrace's server
+    dict(match=re.compile(r"\bErste Liga\b", re.I), site="ersteliga.hu", name="Erste Liga",
+         url="https://www.ersteliga.hu/stats/schedule?section=Alapszakasz", tz="Europe/Budapest", tz_name="Budapest",
+         message="ersteliga.hu does not answer PuckTrace's server.",
+         todo="Open its schedule (Mérkőzések), find {t1} vs {t2}{at} on {date} and open the game."),
+    # Quebec M18 AAA: m18aaa.com answers automatic readers with a Cloudflare block (checked 26 Dec 2026)
+    dict(match=re.compile(r"developpement du hockey M18 AAA|\bLHM18AAAQ\b|\bQuebec M18 AAA\b", re.I), site="m18aaa.com",
+         name="Ligue de développement du hockey M18 AAA du Québec", url="https://www.m18aaa.com", tz="America/Toronto", tz_name="Québec"),
+    # NEPSAC girls' prep: girlsprephockey.us has every box score, behind a "verify you are human" check
+    dict(match=re.compile(r"(?:New England Prep School Athletic Council|\bNEPSAC\b).*\(W\)", re.I), site="girlsprephockey.us",
+         name="NEPSAC girls' prep hockey", url="https://www.girlsprephockey.us", tz="America/New_York", tz_name="Eastern"),
     # NEPSAC boys' prep (ushr.com): box scores and schedules are behind a subscription; the free
     # pages hide the dates and the box-score links, so the analyst opens the team's schedule
     dict(match=re.compile(r"New England Prep School Athletic Council(?!.*\(W\))|\bNEPSAC\b(?!.*\(W\))", re.I), site="ushr.com",
@@ -72,7 +89,10 @@ class Blocked(Adapter):
                + " on its schedule and open the game")
         if lg.get("pdf"):
             how += "; its match sheet is pdf.play.spordle.com/game/ + the game number in the page address (type it below)"
+        import datetime
+        d = datetime.date.fromisoformat(date)
+        todo = lg.get("todo") and lg["todo"].format(date=f"{d.day} {d:%b %Y}", t1=parsed["t1"], t2=parsed["t2"], at=f" ({when})" if when else "")
+        why = f"{lg['message']} {todo}" if lg.get("message") else f"{lg['site']} blocks automatic reading, so PuckTrace can't see its games: {how}"
         return [dict(source=self.name, adapter=self.name, site=lg["site"], league=lg["name"], home=parsed["t1"], away=parsed["t2"],
                      date=date, when=when, kind="schedule", url=lg["url"], confidence=0.5, team_scores=[0.0, 0.0],
-                     blocked=lg["site"], pdf=lg.get("pdf"),
-                     reasons=[f"{lg['site']} blocks automatic reading, so PuckTrace can't see its games: {how}"])]
+                     blocked=lg["site"], pdf=lg.get("pdf"), message=lg.get("message"), todo=todo or None, reasons=[why])]

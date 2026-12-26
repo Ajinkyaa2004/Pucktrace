@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime
 from ..fetch import get_json
 from .base import Adapter, score_candidate, local_to_utc
+from .nations import both_national, english
 
 API = "https://tulospalvelu.leijonat.fi/helpers/getgames?season={season}&subSerieId=0&teamid=0&districtid=-1&gamedays=-1&dog={date}&levelid={level}"
 LEVELS = "https://tulospalvelu.leijonat.fi/helpers/getlevels?season={season}"
@@ -27,15 +28,17 @@ class Leijonat(Adapter):
             b = tm[key]["best"] or (tm[key]["candidates"][0] if tm[key]["candidates"] else None)
             if b and (str(b.get("country") or "").lower() == "finland" or "leijonat" in (b.get("site") or "") + (b.get("schedule") or "") + (b.get("roster") or "")):
                 return True
-        return False
+        # national teams' tournaments in Finland, whoever plays (Sweden U17 - USNTDP U17 in Vierumaki)
+        return both_national(parsed)
 
     async def find(self, parsed, tm, kb):
         import asyncio
+        national = both_national(parsed)
         out = []
         season = season_for(parsed["date"])
         # the default list leaves out friendlies ("Harjoitusottelut"), which have their own level ids
-        levels = await get_json(LEVELS.format(season=season), ttl=24 * 3600) or []
-        friendly_ids = [str(l["LevelID"]) for l in levels if "arjoitus" in str(l.get("LevelName", ""))]
+        levels = [] if national else (await get_json(LEVELS.format(season=season), ttl=24 * 3600) or [])
+        friendly_ids = [] if national else [str(l["LevelID"]) for l in levels if "arjoitus" in str(l.get("LevelName", ""))]
         # the day before and after too: a header's date is sometimes a day off (the sheet's date is
         # the analysis date), and the time-of-day match then still finds the game
         import datetime
@@ -48,10 +51,14 @@ class Leijonat(Adapter):
                 data += res
         for level in data or []:
             lname = level.get("LevelName", "")
+            if national and "National Team" not in lname and "Maajoukku" not in lname:
+                continue
             for g in level.get("Games", []):
                 gdate = g.get("GameDateDB") or parsed["date"]
                 home = g.get("HomeTeamTempName") or g.get("HomeTeamAbbrv") or ""
                 away = g.get("AwayTeamTempName") or g.get("AwayTeamAbbrv") or ""
+                if national:                     # 'FIN' - 'USA'
+                    home, away = english(home, parsed), english(away, parsed)
                 score = f"{g.get('HomeGoals')}-{g.get('AwayGoals')}" if g.get("GameStatus") in (2, 3) else None
                 cand = dict(source=self.name, site=self.site, league=f"{lname} {g.get('SubSerieName') or ''}".strip(), home=home, away=away,
                             date=gdate, score=score, status=None, kind="protocol", adapter=self.name,

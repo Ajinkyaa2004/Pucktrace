@@ -43,6 +43,12 @@ CHECKS = [
 ]
 
 
+# sources whose whole season is collected into the game list: an answer from the list is a real answer.
+# For the others it only means the game was seen once: atlantichockey.org was rebuilt, and its check
+# stayed green for weeks because the list still remembered the old page
+IN_BULK = ("TimeToScore", "GameSheet", "HockeyTech", "RAMP", "swehockey", "Germany (DEB)", "Denmark (sportsadmin)", "EAK")
+
+
 async def run(checks=CHECKS, gentle: bool = False) -> dict:
     """gentle: on a live server, two checks at a time and the database lookups off the main loop,
     so searches keep their speed while it runs."""
@@ -78,7 +84,10 @@ async def run(checks=CHECKS, gentle: bool = False) -> dict:
                         return gameindex.conn().execute("select url, updated from games where url like ?", (f"%{want}%",)).fetchone()
                 hit = await asyncio.to_thread(_find)
                 if hit:
-                    ok, got, how, err = True, hit[0], "game list", None
+                    if name.startswith(IN_BULK):
+                        ok, got, how, err = True, hit[0], "game list", None
+                    else:
+                        got, how, err = hit[0], "game list", "the site no longer lists this game (only the game list remembers it): it may have been rebuilt"
         except Exception as e:
             err = str(e)[:200]
         return dict(source=name, ok=ok, how=how, seconds=round(time.time() - t, 1), got=got, error=None if ok else err)

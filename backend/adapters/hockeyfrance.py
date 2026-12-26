@@ -8,6 +8,7 @@ import asyncio, json, re, time
 import httpx
 from .. import fetch
 from .base import Adapter, score_candidate, days_apart, local_to_utc
+from .nations import both_national, english
 
 AJAX = "https://www.hockeyfrance.com/competitions/wp-admin/admin-ajax.php"
 REPORT = "https://www.hockeyfrance.com/competitions/rencontre/{id}/"
@@ -113,6 +114,9 @@ def wanted(comp_name: str, parsed) -> bool:
     """Which of the season's competitions can hold the header's game."""
     from ..lookup import tokens, is_friendly
     c = comp_name.lower()
+    if both_national(parsed):
+        # "Matchs amicaux Internationaux" holds the national teams' games of every age group
+        return "internationaux" in c
     ages = tokens(parsed["t1"])[1] | tokens(parsed["t2"])[1] | set(re.findall(r"\bu\s?(\d{2})", parsed["comp"].lower()))
     if "para" in c or "loisir" in c or "3x3" in c:
         return False
@@ -137,6 +141,8 @@ class HockeyFrance(Adapter):
         from ..lookup import is_friendly
         c = parsed["comp"].lower()
         if any(w in c for w in ("ffhg", "ligue magnus", "synerglace", "france", "french", "coupe de france")):
+            return True
+        if both_national(parsed) and "France" in parsed["t1"] + parsed["t2"]:
             return True
         if is_friendly(parsed["comp"]):
             from ..lookup import strip_accents
@@ -178,6 +184,9 @@ class HockeyFrance(Adapter):
                 if not isinstance(rec, dict) or not isinstance(vis, dict):
                     continue                  # a team not decided yet ("NA"): it used to stop the whole search
                 home, away = team_name(rec), team_name(vis)
+                national = both_national(parsed)
+                if national:                  # 'FRANCE' - 'NORVEGE'
+                    home, away = (english((t.get("libelle_court") or t.get("libelle") or "").strip(), parsed) for t in (rec, vis))
                 sc = g.get("score") or []
                 score = None
                 if g.get("etat") == "T" and len(sc) == 2:
@@ -191,6 +200,14 @@ class HockeyFrance(Adapter):
                             kind="protocol", adapter=self.name, url=REPORT.format(id=g["id"]),
                             start_utc=local_to_utc(date, hhmm, "Europe/Paris"))
                 score_candidate(cand, parsed, pick[cid])
+                if national:
+                    # the site doesn't say which age group plays: only the exact start tells
+                    if min(cand["team_scores"]) >= 0.6:
+                        if abs(cand.get("time_diff_min", 999)) > 20:
+                            cand["confidence"] = min(cand["confidence"], 0.75)
+                            cand["reasons"] = cand["reasons"] + ["the site doesn't show the age group: check it"]
+                        out.append(cand)
+                    continue
                 base = dict(cand)
                 # also try the short registered names ("Orléans" for "Orléans Division 2 Renards d'Orléans")
                 alt = dict(cand, home=short_name(rec) or home, away=short_name(vis) or away)

@@ -88,6 +88,24 @@ def _utc(iso):
         return None
 
 
+def named_first(results: list) -> list:
+    """Season numbers are the client's, not the league's: the two unlisted numbers read after a league's
+    newest season can be another of the client's leagues (Hockey Alberta's U13 AAA season came back as
+    the "Firestarter Tournament", its female U13 AA season as "U18 AAA"). A game that some league lists
+    under a named season is that league's; one listed by none keeps only the client's name."""
+    named = {(cfg.get("client", code), g.get("game_id")) for code, cfg, games in results for g in games if g.get("_season")}
+    many = {cfg["client"] for _, cfg, _ in results if cfg.get("client")}
+    out = []
+    for code, cfg, games in results:
+        client = cfg.get("client", code)
+        own = [g for g in games if g.get("_season")]
+        rest = [g for g in games if not g.get("_season") and (client, g.get("game_id")) not in named]
+        out.append((code, cfg, own + (rest if client not in many else [])))
+        if rest and client in many:
+            out.append((code, dict(cfg, name=client), rest))
+    return out
+
+
 class HockeyTech(Adapter):
     name = "HockeyTech feed"
     site = "lscluster.hockeytech.com"
@@ -156,10 +174,7 @@ class HockeyTech(Adapter):
         out = []
         year = int(parsed["date"][:4])
         results = await asyncio.gather(*[self._league_games(code, cfg, year) for code, cfg in LEAGUES.items()], return_exceptions=True)
-        for res in results:
-            if isinstance(res, Exception):
-                continue
-            code, cfg, games = res
+        for code, cfg, games in named_first([r for r in results if not isinstance(r, Exception)]):
             for g in games:
                 if days_apart(parsed["date"], g.get("date_played", "")) not in (0, 1):
                     continue

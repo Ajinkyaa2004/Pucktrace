@@ -29,8 +29,18 @@ V_OTHER = "Found on a different website from the analyst (not compared)"
 NOT_A_GAME = re.compile(r"/(?:teams?|rosters?|roster|schedules?|scoreboard|standings|calendar|players?)(?:/|$|\?)|playerpage\.php|/team/\d+/", re.I)
 
 
+# a day's or league's whole list (stats.swehockey.se/GamesByDate/..., owha.on.ca/division/0/14787/games,
+# ushr.com/neprep/scores) or the site's front page, unless the address goes on to name a game
+LIST_PAGE = re.compile(r"/GamesByDate/|^https?://[^/]+/?$|/(?:games|scores|results|game-?center|schedules?\.cfm)/?$", re.I)
+
+
 def is_game_link(u: str) -> bool:
-    return bool(u) and not NOT_A_GAME.search(re.sub(r"[?#].*$", "", u))
+    if not u:
+        return False
+    path, rest = re.match(r"([^?#]*)(.*)$", u, re.S).groups()
+    if NOT_A_GAME.search(path):
+        return False
+    return not (LIST_PAGE.search(path) and not re.search(r"(?:game|match)[\w-]*[=/]\w*\d{3,}|[?&]id=\d{3,}", rest, re.I))
 
 
 def _plain(u: str) -> str:

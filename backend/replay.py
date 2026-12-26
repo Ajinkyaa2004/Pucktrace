@@ -32,6 +32,9 @@ def canonical(url: str):
     if not url:
         return None
     from .adapters.hockeytech import SITES
+    if "%2f" in url.lower():              # a link copied with its slashes coded (iihf.com/tournaments%2F2027%2F...)
+        from urllib.parse import unquote
+        url = unquote(url)
     d = domain(url)
     pats = [
         ("hockeytech", r"lscluster\.hockeytech\.com/.*game_id=(\d+)"),
@@ -79,6 +82,10 @@ def canonical(url: str):
         ("tts-caha", r"norcalpuck\.com/live/(\d+)"),
         ("tts-caha", r"(?:cahaweb\.wpenginepowered|caha)\.com/gamecenter/?\?(?:.*&)?game=(\d+)"),   # CAHA's game center, same id
         ("ncaa", r"ncaa\.com/game/(\d+)"),           # NorCalPuck shows CAHA Time To Score games by the same id
+        ("iihf", r"iihf\.com/(?:\w\w/)?tournaments/(\d{4}/[\w-]+/games/\d+)"),
+        ("hockeycanada", r"hockeycanada\.ca/.*game-summary/(\d+)"),
+        ("ayhl", r"atlantichockey\.org/(?:game_(?:recap|preview)\.php\?gameid=|.*?/?games/)(\d+)"),
+        ("esportsdesk", r"/hockey_boxscores\.cfm\?(?:.*&)?gameID=(\d+)"),     # game ids are global across eSportsDesk sites
         ("tts-asec", r"stats\.asec\.timetoscore\.com/.*game_id=(\d+)"),
         ("tts-cna", r"stats\.cna\.timetoscore\.com/.*game_id=(\d+)"),
     ]

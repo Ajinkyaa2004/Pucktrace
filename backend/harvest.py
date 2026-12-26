@@ -172,29 +172,36 @@ async def harvest_timetoscore(log=print) -> dict:
 async def harvest_hockeytech(log=print) -> dict:
     """Every game of the 2026-27 seasons (pre-season, regular, playoffs) of all HockeyTech leagues."""
     import re as _re
-    from .adapters.hockeytech import HockeyTech, LEAGUES, REPORT, _utc
+    from .adapters.hockeytech import HockeyTech, LEAGUES, REPORT, _utc, named_first
     ht = HockeyTech()
     n, leagues = 0, 0
+    clients: dict = {}
     for code, cfg in LEAGUES.items():
+        clients.setdefault(cfg.get("client", code), []).append((code, cfg))
+    for client, group in clients.items():                # a client's leagues together: see named_first
         seen = set()
         for year in (2026, 2027):
-            try:
-                _, _, games = await ht._league_games(code, cfg, year)
-            except Exception:
-                continue
-            rows = []
-            for g in games:
-                if g.get("game_id") in seen or (g.get("date_played") or "") < "2026-07-01":
+            results = []
+            for code, cfg in group:
+                try:
+                    results.append(await ht._league_games(code, cfg, year))
+                except Exception:
                     continue
-                seen.add(g.get("game_id"))
-                league = _re.sub(r"(U\d{1,2})(?=[A-Za-z])", r"\1 ", f"{cfg['name']} {g.get('_season', '')}".strip())
-                final = g.get("final") == "1" or g.get("game_status") == "Final"
-                rows.append(dict(url=REPORT.format(code=cfg.get("client", code), gid=g["game_id"]), source=ht.name, site=ht.site, gid=str(g["game_id"]),
-                                 date=g.get("date_played"), time=None, start_utc=_utc(g.get("GameDateISO8601")), home=g.get("home_team_name", ""),
-                                 away=g.get("visiting_team_name", ""), league=league, status=g.get("game_status"),
-                                 score=f"{g.get('home_goal_count')}-{g.get('visiting_goal_count')}" if final else None))
+            rows = []
+            # named seasons first, and a league with a season of its own before the client as a whole
+            for code, cfg, games in sorted(named_first(results), key=lambda r: ("client" not in r[1], r[1]["name"] == client)):
+                for g in games:
+                    if g.get("game_id") in seen or (g.get("date_played") or "") < "2026-07-01":
+                        continue
+                    seen.add(g.get("game_id"))
+                    league = _re.sub(r"(U\d{1,2})(?=[A-Za-z])", r"\1 ", f"{cfg['name']} {g.get('_season', '')}".strip())
+                    final = g.get("final") == "1" or g.get("game_status") == "Final"
+                    rows.append(dict(url=REPORT.format(code=cfg.get("client", code), gid=g["game_id"]), source=ht.name, site=ht.site, gid=str(g["game_id"]),
+                                     date=g.get("date_played"), time=None, start_utc=_utc(g.get("GameDateISO8601")), home=g.get("home_team_name", ""),
+                                     away=g.get("visiting_team_name", ""), league=league, status=g.get("game_status"),
+                                     score=f"{g.get('home_goal_count')}-{g.get('visiting_goal_count')}" if final else None))
             n += gameindex.add_games(rows)
-        leagues += 1
+        leagues += len(group)
     log(f"HockeyTech: {n} games from {leagues} leagues")
     return dict(leagues=leagues, games=n)
 
@@ -333,9 +340,9 @@ async def harvest_deb(log=print) -> dict:
 
 async def harvest_sportsadmin(log=print) -> dict:
     from .adapters.sportsadmin import harvest
-    r = await harvest()
+    r = await harvest(keep=gameindex.add_games)
     log(f"sportsadmin: {r}")
-    return dict(result=str(r)[:200])
+    return r
 
 
 async def harvest_poland(log=print) -> dict:
@@ -410,6 +417,14 @@ async def harvest_poland(log=print) -> dict:
     return dict(games=n + len(found), competitions=len(lids))
 
 
+def ramp_levels(division: str) -> set:
+    """The levels a RAMP division is for: 'Under 13 (U13) AA/A' -> {'AA', 'A'}, 'Under 11  (U11A/U11BB)' ->
+    {'A', 'BB'}, 'Under 15 (U15) House' -> {'HOUSE'}, 'Senior Competitive A' -> {'A'}."""
+    d = re.sub(r"\bU\d{1,2}(?=A|B|C)", " ", division or "", flags=re.I)
+    d = re.sub(r"\(U\d{1,2}\)|Under \d{1,2}", " ", d, flags=re.I)
+    return {x.upper() for x in re.findall(r"\b(AAA|AA|A|BB|B|CC|C|DD|D|House|HL|DS)\b", d, re.I)}
+
+
 def _ramp_team(name: str, division: str) -> str:
     """'Barrie Sharks #110 (2)' in 'Under 15 (U15) AA' -> 'Barrie Sharks U15 AA'."""
     n = re.sub(r"\s*#\s*\d+", "", name or "")
@@ -437,6 +452,9 @@ async def harvest_owha(log=print) -> dict:
                 if not g.get("GID") or d < "2026-07-01":
                     continue
                 div = g.get("HomeDivision") or g.get("AwayDivision") or ""
+                # (senior women's divisions carry no age group, so their teams would pass for U18 ones)
+                if a.get("levels") and not (re.search(r"\(U\d", div) and ramp_levels(div) & set(a["levels"])):
+                    continue
                 hhmm = (g.get("sDate") or "")[11:16] or None
                 done = g.get("completed")
                 rows.append(dict(url=f"{a['host']}/division/{g.get('homeCATID') or 0}/{g.get('homeDID') or 0}/gamesheet/{g['GID']}",
@@ -450,7 +468,22 @@ async def harvest_owha(log=print) -> dict:
     return dict(games=total)
 
 
-SOURCES = {"gamesheet": harvest_gamesheet, "owha": harvest_owha, "poland": harvest_poland, "deb": harvest_deb, "sportsadmin": harvest_sportsadmin, "swehockey": harvest_swehockey, "timetoscore": harvest_timetoscore, "hockeytech": harvest_hockeytech}
+async def harvest_ayhl(log=print) -> dict:
+    """Atlantic Youth Hockey League: the whole season is one page of data."""
+    from .adapters.ayhl import SCHEDULE, Ayhl, parse
+    from .fetch import get_text
+    a = Ayhl()
+    rows = []
+    for g in parse(await get_text(SCHEDULE, ttl=1800, timeout=60)):
+        c = a.candidate(g)
+        rows.append(dict(url=c["url"], source=a.name, site=a.site, gid=g["gid"], date=g["date"], time=g["time"], start_utc=c["start_utc"],
+                         home=c["home"], away=c["away"], league=c["league"], status=g["status"], score=g["score"]))
+    n = gameindex.add_games(rows)
+    log(f"AYHL: {n} games")
+    return dict(games=n)
+
+
+SOURCES = {"gamesheet": harvest_gamesheet, "ayhl": harvest_ayhl, "owha": harvest_owha, "poland": harvest_poland, "deb": harvest_deb, "sportsadmin": harvest_sportsadmin, "swehockey": harvest_swehockey, "timetoscore": harvest_timetoscore, "hockeytech": harvest_hockeytech}
 
 
 async def run(names=None, log=print) -> dict:

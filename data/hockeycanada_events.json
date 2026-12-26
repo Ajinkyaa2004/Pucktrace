@@ -1,0 +1,11 @@
+{
+ "_about": "Hockey Canada's own event pages (hockeycanada.ca, 'Schedule and scores'). path: the event's schedule page; part: 'pre' = its pre-tournament (exhibition) games, 'main' = the event itself; age/women: what the header's teams say; from/to: local dates of those games. IIHF championships themselves are read from iihf.com, so only their pre-tournament games are listed here. A new event is one more line.",
+ "events": [
+  {"name": "IIHF World Junior Championship 2027 pre-tournament", "path": "/en-ca/team-canada/men/junior/2026-27/world-championship/stats/schedule/tournament", "part": "pre", "age": "U20", "women": false, "from": "2026-12-10", "to": "2026-12-25"},
+  {"name": "World U17 Hockey Challenge 2026", "path": "/en-ca/national-championships/men/world-u17/2026/schedule-results/stats/schedule/tournament", "part": "main", "age": "U17", "women": false, "from": "2026-10-31", "to": "2026-11-08"},
+  {"name": "World Junior Summer Showcase 2026", "path": "/en-ca/team-canada/men/junior/2026-27/summer-camp/stats/schedule", "part": "main", "age": "U20", "women": false, "from": "2026-07-24", "to": "2026-08-02"},
+  {"name": "IIHF U18 Women's World Championship 2027 pre-tournament", "path": "/en-ca/team-canada/women/under-18/2026-27/world-championship/stats/schedule/tournament", "part": "pre", "age": "U18", "women": true, "from": "2026-12-28", "to": "2027-01-08"},
+  {"name": "IIHF U18 World Championship 2027 pre-tournament", "path": "/en-ca/team-canada/men/under-18/2026-27/world-championship/stats/schedule/tournament", "part": "pre", "age": "U18", "women": false, "from": "2027-04-10", "to": "2027-04-21"},
+  {"name": "IIHF World Championship 2027 pre-tournament", "path": "/en-ca/team-canada/men/national/2026-27/world-championship/stats/schedule/tournament", "part": "pre", "age": "", "women": false, "from": "2027-05-01", "to": "2027-05-13"}
+ ]
+}

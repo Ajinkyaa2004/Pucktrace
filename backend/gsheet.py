@@ -223,17 +223,40 @@ def append(sa: dict, rows: list, sid: str = None):
           json={"values": [[_cell(c) for c in r] for r in rows]})
 
 
+def _head_row(vals: list) -> int:
+    """Where the column names are. Normally row 1, but someone can sort or drag a row in the sheet
+    (on 19 Dec 2026 a search ended up above the names): the names are looked for, never assumed."""
+    want = set(HEAD[1:])
+    for i, r in enumerate(vals[:200]):
+        if len(want & {str(c).strip() for c in r}) >= 6:
+            return i
+    return -1
+
+
+def rows_from(vals: list) -> list:
+    """The log rows as dicts by column name, wherever the row of names is."""
+    vals = vals or []
+    if not vals:
+        return []
+    at = _head_row(vals)
+    if at < 0:
+        raise SheetError("the search log has no row with the column names (Name, Header, Found, ...)")
+    head = [str(h).strip() for h in vals[at]]
+    if not head[0]:
+        head[0] = HEAD[0]
+    body = vals[:at] + vals[at + 1:]
+    return [{h: (r[i] if i < len(r) else "") for i, h in enumerate(head) if h} for r in body]
+
+
 def read_log(sa: dict, sid: str = None) -> list:
     """The log rows as dicts by column name (what the CSV export gave)."""
     tab = log_tab(sa, sid)
-    vals = _call(sa, "GET", f"/values/{_q(tab)}!A:K", sid, timeout=120).get("values") or []
-    if not vals:
-        return []
-    head = [str(h) for h in vals[0]]
-    return [{h: (r[i] if i < len(r) else "") for i, h in enumerate(head) if h} for r in vals[1:]]
+    return rows_from(_call(sa, "GET", f"/values/{_q(tab)}!A:K", sid, timeout=120).get("values"))
 
 
 def write_accuracy(sa: dict, rows: list, sid: str = None) -> str:
+    if not rows:         # nothing compared means the log could not be read: the old numbers stay
+        raise SheetError("no rows to write, the Accuracy tab was left as it is")
     if not any(p["title"] == "Accuracy" for p in tabs(sa, sid)):
         _call(sa, "POST", ":batchUpdate", sid, json={"requests": [{"addSheet": {"properties": {"title": "Accuracy"}}}]})
     _call(sa, "POST", "/values/Accuracy!A:G:clear", sid, json={})

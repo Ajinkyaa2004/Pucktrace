@@ -107,7 +107,10 @@ GENERIC_INITIALS = set("HACSMYFIEL")      # Hockey, Association, Club, Society, 
 
 WORD_SYN = {"pens": "Penguins", "hb": "Honeybaked", "honeybaked": "HB", "nyc": "New York City", "jrs": "Juniors", "indy": "Indiana", "philly": "Philadelphia", "nova": "Northern Virginia", "socal": "Southern California",
             "norcal": "Northern California", "vegas": "Las Vegas", "jrs": "Juniors", "mtl": "Montreal", "tor": "Toronto",
-            "sask": "Saskatchewan", "acad": "Academy", "slovensko": "Slovakia", "cesko": "Czechia", "česko": "Czechia"}
+            "sask": "Saskatchewan", "acad": "Academy", "soo": "Sault Ste. Marie",
+            # Alberta's clubs write their association's code and the sponsor on hockeyalberta/AEHL pages
+            # ("LJAC Wilhauk Beef Jerky Oil Kings" = Leduc Oil Kings, "SPKAC Ennis Kings" = Sherwood Park Kings)
+            "ljac": "Leduc", "spkac": "Sherwood Park", "nwcaa": "Calgary NW", "craa": "Calgary Royals", "slovensko": "Slovakia", "cesko": "Czechia", "česko": "Czechia"}
 
 
 # levels and school tags written in capitals, never initials of words
@@ -132,9 +135,16 @@ def expand_acronyms(short: str, full: str, strict: bool = False) -> str:
     whose initials spell it; known state/city codes are expanded too."""
     fw = re.findall(r"[A-Za-z][A-Za-z'.]*", full or "")
     out = []
+    before = ""
     for w in (short or "").split():
         bare = w.replace(".", "")
         rep = None
+        # "Markham Waxers U18 BB" is a BB-level team, not the Brantford Bulldogs
+        level = bare in ("AA", "AAA", "BB", "BBB", "CC", "AE", "MD") and re.fullmatch(r"U-?\d{1,2}|\d{1,2}[UO]|(?:19|20)\d\d|A+|B+|C+", before, re.I)
+        before = bare
+        if level:
+            out.append(w)
+            continue
         if re.fullmatch(r"[A-Z]{2,4}", bare) and bare.lower() not in NOT_ACRONYMS:
             n = len(bare)
             for i in range(len(fw) - n + 1):
@@ -374,6 +384,38 @@ def ___team_similarity(header_name: str, site_name: str, context: str = "") -> t
     return base, reason
 
 
+HIGH_SCHOOL = re.compile(r"\bHigh School\b(?!.*\bElite\b)|\bUSHS\b", re.I)
+# words that are not part of a school's own name
+_SCHOOL_PLAIN = {"hs", "high", "school", "varsity", "boys", "girls", "area", "the", "of", "at", "jv", "jv1", "jv2", "hockey", "v", "senior", "sr"}
+# a squad: JV anywhere, a colour or number only at the end ("Varsity Green", "Ramblers (Gold)"); "Red Raiders" is a nickname
+_SQUAD = re.compile(r"\b(?:jv\s?\d?|j\.v\.|junior varsity|freshm[ae]n)\b|\b(?:gold|green|red|blue|white|black|maroon|silver|orange|purple|navy|d\s?[1-3]|i{1,3})(?=\s*\)|\s*$)", re.I)
+
+
+def _school(name: str) -> set:
+    from ..lookup import strip_accents
+    n = re.sub(r"\([^)]*\)", " ", strip_accents(name or "").lower())              # 'Hudson (Wis.)', 'Pine Creek (Varsity)'
+    n = re.sub(r"\bsaint\b", "st", n).replace("'", "")
+    return set(re.findall(r"[a-z0-9]+", n)) - _SCHOOL_PLAIN
+
+
+def school_match(header: str, site: str) -> float:
+    """Headers write a school and its nickname ("HS Rogers Royals", "HS Marshall School - Duluth
+    Hilltoppers"), leagues only the school ("Rogers", "Duluth Marshall", "Pine Creek (Varsity)") or a
+    co-op of schools ("Armstrong/Cooper"). Every word of the site's name in the header's, or the
+    header's in the site's, is the same school; a JV or colour squad must be named on both sides."""
+    squad = lambda x: {re.sub(r"[\s.]", "", m).lower().replace("juniorvarsity", "jv") for m in _SQUAD.findall(x or "")}
+    if squad(header) != squad(site):
+        return 0.0
+    if re.search(r"\b(?:U\s?\d{1,2}[A-C]{0,3}|\d{1,2}\s?U[A-C]{0,3})\b", site or "", re.I):
+        return 0.0                       # "BUFFALO U12A" is the town's youth club, not Buffalo High
+    h, best = _school(header), 0.0
+    for part in [site] + (site.split("/") if "/" in (site or "") else []):
+        w = _school(part)
+        if w and h and (w <= h or h <= w):
+            best = max(best, 0.88 + 0.12 * len(w & h) / max(len(w), len(h)))
+    return round(best, 2)
+
+
 def _hdr_team(parsed: dict, key: str, site_name: str, ctx: str) -> tuple:
     """(score, reason, overridden). HokReg headers sometimes carry the wrong age for one team
     ("Seacoast 16U AAA" in a "USA Hockey 13U" game). When the header age conflicts with the
@@ -382,6 +424,10 @@ def _hdr_team(parsed: dict, key: str, site_name: str, ctx: str) -> tuple:
     unless the start time confirms the game."""
     name = parsed[key]
     sc, r = team_similarity(name, site_name, ctx)
+    if sc < 0.9 and HIGH_SCHOOL.search(parsed.get("comp") or "") and not r.startswith(("age group differs", "site lists", "site team")):
+        sm = school_match(name, site_name)
+        if sm > sc:
+            sc, r = sm, "the same school"
     if not r.startswith(("age group differs", "league is for age group")):
         return sc, r, False
     # the reference age: the competition hint's, else (friendlies) the other header team's
@@ -402,6 +448,14 @@ def _hdr_team(parsed: dict, key: str, site_name: str, ctx: str) -> tuple:
     return s2, f"{r2}; header says {u(head_ages)}, competition and game say {u(site_ages)}", True
 
 
+_LEVEL = re.compile(r"(?:\bU\s?\d{1,2}|\b\d{1,2}\s?U)\s*(AAA|AA|A|BB|B|CC|C)\b(?:\s*/\s*(AAA|AA|A|BB|B|CC|C)\b)?", re.I)
+
+
+def _levels(name: str) -> set:
+    m = _LEVEL.search(name or "")
+    return {x.upper() for x in m.groups() if x} if m else set()
+
+
 def score_candidate(cand: dict, parsed: dict, context: str = "") -> dict:
     """Attach confidence and reasons. cand needs home, away, date (ISO), url, source."""
     reasons = []
@@ -418,7 +472,7 @@ def score_candidate(cand: dict, parsed: dict, context: str = "") -> dict:
     reasons.append(f"team 2: {s2:.0%} ({r2})")
     if swapped:
         reasons.append("home and away are swapped on the site")
-    d = days_apart(parsed["date"], cand.get("date") or "")
+    d = days_apart(parsed.get("local_date") or parsed["date"], cand.get("date") or "")
     hu, cu = header_utc(parsed), None
     try:
         cu = datetime.datetime.fromisoformat(cand["start_utc"]) if cand.get("start_utc") else None
@@ -459,6 +513,14 @@ def score_candidate(cand: dict, parsed: dict, context: str = "") -> dict:
     hdr_w = _WOMEN.search(" ".join([parsed.get("comp") or "", parsed.get("t1") or "", parsed.get("t2") or ""]))
     if site_w and not hdr_w:
         reasons.append("a girls'/women's game on the site; the header doesn't say so")
+    if "ramp" in (cand.get("source"), cand.get("adapter")):
+        # an association lists a club's AA, A and BB teams side by side: "Nepean Wildcats U15 BB" is not
+        # the header's "Nepean Wildcats U15 AA", also when the opponent has a BB team as well
+        want, got = [_levels(parsed["t1"]), _levels(parsed["t2"])], [_levels(cand["home"]), _levels(cand["away"])]
+        if all(want) and all(got) and not (want[0] | want[1]) & (got[0] | got[1]):
+            conf = min(conf, 0.7)
+            s1, s2 = min(s1, 0.6), min(s2, 0.6)
+            reasons.append(f"another level: header {'/'.join(sorted(want[0] | want[1]))}, site {'/'.join(sorted(got[0] | got[1]))}")
     cand["confidence"] = round(conf, 2)
     cand["reasons"] = reasons
     cand["team_scores"] = [round(s1, 2), round(s2, 2)]
@@ -492,11 +554,18 @@ def at_header_time(c: dict) -> bool:
     return "not shown" not in why and "header has none" not in why
 
 
+def same_clubs_other_age(c: dict) -> bool:
+    """The header's two clubs near the header's time, one of them under another age label on the
+    site: shown, because it says the pair's game found on another day may be the wrong one."""
+    return (TIME_MATCH in c.get("reasons", []) and abs(c.get("time_diff_min", 999)) <= 60 and max(c["team_scores"]) >= 0.95
+            and 0.28 <= min(c["team_scores"]) <= 0.3 and any("age group differs" in r for r in c.get("reasons", [])[:2]))
+
+
 def keep(c: dict) -> bool:
     """Worth showing: both teams plausible, or anchored by the start time. A game of one header team
     at the header's exact time is kept too, even against another opponent: when the header's teams
     point at one game and its time at another, both are shown (decide())."""
-    return min(c["team_scores"]) >= 0.6 or anchored(c) or at_header_time(c)
+    return min(c["team_scores"]) >= 0.6 or anchored(c) or at_header_time(c) or same_clubs_other_age(c)
 
 
 class Adapter:

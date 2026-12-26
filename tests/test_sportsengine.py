@@ -68,3 +68,58 @@ def test_girls_header_without_state(monkeypatch):
     assert seen and all("/league_instance/233008/" in u for u in seen)
     boys = lookup.parse_header("[1] Hayward 0 - 0 Rice Lake | United States High School, Wisconsin | 2026-11-28T20:30:00 | RL:8")
     assert [s["league"] for s in S.sites_for(boys)] == ["233007"]
+
+
+def _day(*games):
+    row = lambda i, a, b: (f'<tr><td><a class="teamName" href="/page/show/{i}1-x">{a}</a></td><td>1</td><td><a class="teamName" href="/page/show/{i}2-y">{b}</a></td><td>2</td>'
+                           f'<td></td><td><a href="/game/show/{i}?subseason=1"><img alt="FINAL"></a></td></tr>')
+    return "<table>" + "".join(row(*g) for g in games) + "</table>"
+
+
+DAY = _day((1, "Champlin Park", "St. Michael-Albertville"), (2, "Forest Lake", "East Ridge"), (3, "Eden Prairie", "White Bear Lake Area"), (4, "Rochester Mayo", "Duluth Marshall"),
+           (5, "Hermantown", "Duluth East"), (6, "Rogers", "Edina"), (7, "Fargo Davies (N.D.)", "Detroit Lakes"), (8, "Armstrong/Cooper", "Chaska"),
+           (9, "St. Louis Park", "Mound Westonka"), (10, "Grafton/Park River", "Fargo Davies"), (11, "Grand Forks Central", "Fargo Shanley"),
+           (12, "Grand Forks Red River", "Devils Lake"), (13, "St. Paul", "Southwest Christian/Richfield"), (14, "Notre Dame Academy", "Sheboygan"))
+
+
+def _ask(monkeypatch, header):
+    from backend.adapters import decide
+    seen = []
+
+    async def fake(url, **k):
+        seen.append(url)
+        return DAY
+    monkeypatch.setattr(S, "get_text", fake)
+    p = lookup.parse_header(header)
+    d = decide(p, asyncio.run(S.SportsEngine().find(p, {}, {})))
+    return d["verdict"], (d["best"] or {}).get("url", "").rsplit("/", 1)[-1], seen
+
+
+def test_schools_written_with_their_nicknames(monkeypatch):
+    """Pick one or Not found between 11 and 20 December, all on the league's own list"""
+    MN, ND, WI = ("United States High School, " + x for x in ("Minnesota", "North Dakota", "Wisconsin"))
+    for header, gid in ((f"[2303666] HS Saint Michael Albertville Knights 0 - 0 HS Champlin Park Rebels | {MN} | 2026-12-04T04:00:00", "1"),
+                        (f"[2308579] HS East Ridge Raptors - HS Forest Lake Area Rangers | {MN} | 2026-12-11 04:00:00", "2"),
+                        (f"[2308547] HS Eden Prairie Eagles 0 - 0 HS White Bear Lake | {MN} | 2026-12-11T04:00:00", "3"),
+                        (f"[2309914] HS Marshall School - Duluth Hilltoppers 0 - 0 HS Rochester Mayo Spartans | {MN} | 2026-12-12T03:46:00", "4"),
+                        (f"[2315853] Fargo Davies High 0 - 0 HS Detroit Lakes Lakers | {MN} | 2026-12-19T04:00:00", "7"),
+                        (f"[2316736] HS Saint Louis Park Orioles - Westonka High | {MN} | 2026-12-20 04:00:00", "9"),
+                        (f"[2315423] Fargo Shanley High 0 - 0 HS Grand Forks Central Knights | {ND} | 2026-12-18T04:00:00", "11"),
+                        (f"[2315177] Grand Forks Red River High 0 - 0 HS Devils Lake Firebirds | {ND} | 2026-12-18T04:00:00", "12"),
+                        (f"[2310031] HS Notre Dame Academy Tritons 0 - 0 Sheboygan Red Raiders | {WI} | 2026-12-12T04:00:00", "14")):
+        v, u, seen = _ask(monkeypatch, header)
+        assert (v, u) == ("found", gid), (header, v, u)
+    assert _ask(monkeypatch, f"[1] Fargo Shanley High 0 - 0 HS Grand Forks Central Knights | {ND} | 2026-12-18T04:00:00")[2] == [
+        "https://www.highschoolhockeynd.com/schedule/day/league_instance/231098/2026/12/17?subseason=963432"]
+
+
+def test_other_schools_are_not_taken(monkeypatch):
+    MN = "United States High School, Minnesota"
+    for header in (f"[1] HS Marshall School - Duluth Hilltoppers 0 - 0 HS Hermantown Hawks | {MN} | 2026-12-16T04:00:00",      # the list has Duluth East v Hermantown
+                   f"[1] HS Rogers Royals 0 - 0 HS Eden Prairie Eagles | {MN} | 2026-12-16T04:00:00"):
+        assert _ask(monkeypatch, header)[0] != "found", header
+
+
+def test_jv_header_reads_only_jv_schedules(monkeypatch):
+    seen = _ask(monkeypatch, "[1] Fargo Shanley High JV 0 - 0 HS Grand Forks Central Knights JV | United States High School, North Dakota | 2026-12-18T04:00:00")[2]
+    assert seen and all("/233483/" in u for u in seen)

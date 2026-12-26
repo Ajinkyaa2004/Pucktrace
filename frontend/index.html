@@ -1090,7 +1090,10 @@ async function loadStatus(){
       $('#stselfwhen').textContent='';
     }
     const glNote=hv.source==='published game list'?' · published list, updated every 3 hours':hv.source?' · '+esc(hv.source):'';
-    $('#stknow').innerHTML=`<div class="kpis">${k('db',ix.total,'games this season in the game list')}${k('bookmark',le.confirmed,'games you saved, answered at once')}${k('bolt',le.results,'answers remembered')}${k('users',le.aliases,'team spellings learned')}</div>
+    const qs=(z&&z.quiet_sites)||[];
+    const quiet=qs.length?`<div class="sec" id="stquiet"><div class="hd"><span class="hic">${ic('alert')}</span><h3>Sites that went quiet</h3><span class="cnt">${qs.length}</span></div>
+      <div class="bd"><p class="small">These sites used to give games and now give none. The site was probably rebuilt, so its games are missed until its reader is fixed.</p><div class="chips">${qs.map(q=>`<span class="chip"><span>${esc(q)}</span></span>`).join('')}</div></div></div>`:'';
+    $('#stknow').innerHTML=quiet+`<div class="kpis">${k('db',ix.total,'games this season in the game list')}${k('bookmark',le.confirmed,'games you saved, answered at once')}${k('bolt',le.results,'answers remembered')}${k('users',le.aliases,'team spellings learned')}</div>
       <div class="sec"><div class="hd"><span class="hic">${ic('db')}</span><h3>Game list by source</h3><span class="cnt">${hv.at?esc(hv.at.replace('T',' ')):'never'}${glNote}</span></div>
       <div class="bd"><div class="chips">${src.map(([s,v])=>`<span class="chip"><span>${esc(s)}</span><b>${v.toLocaleString()}</b></span>`).join('')||'<span class="mu small">Nothing collected yet.</span>'}</div></div></div>`;
     const cs=h.checks||[],ok=cs.filter(c=>c.ok).length;
@@ -1271,8 +1274,8 @@ function blockedNote(c,k){
   const num=c.pdf?`<div class="pdfnum" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px"><input class="f mono pdfn" inputmode="numeric" placeholder="Game number, e.g. 912048" style="flex:1 1 100%;min-width:0">
     <a class="btn2 pdfo" target="_blank" rel="noopener" aria-disabled="true">${ic('ext')}Open match sheet</a><button class="btn2 pdfc" data-copy="">${ic('copy')}Copy link</button>
     ${IS_ADMIN?`<button class="btn2 pick" data-url="" data-k="${k}" disabled>${ic('check')}This one</button>`:''}</div>`:'';
-  if(c.hidden)return `<div class="note">${ic('alert')}<div><b>${esc(c.message)}</b> Open the games page and find the game by its number.${c.report_url?`<div style="margin-top:8px"><span class="mu small">Gamesheet link (opens OWHA's home page while OWHA hides it):</span><div class="mono small" style="word-break:break-all;margin:4px 0">${esc(c.report_url)}</div><a class="btn2" href="${esc(c.report_url)}" target="_blank" rel="noopener">${ic('ext')}Open gamesheet</a> <button class="btn2" data-copy="${esc(c.report_url)}">${ic('copy')}Copy link</button></div>`:''}</div></div>`;
   if(c.spordle)return `<div class="note">${ic('alert')}<div><b>${esc(c.message)}</b> The match sheet is <span class="mono">pdf.play.spordle.com/game/</span> + the number at the end of the game's page address (…/schedule/1028628): type it here.${num}</div></div>`;
+  if(c.todo)return `<div class="note">${ic('alert')}<div><b>${esc(c.message||'')}</b> ${esc(c.todo)}</div></div>`;
   return `<div class="note">${ic('alert')}<div><b>This league's site blocks automatic reading.</b> Open its schedule, find <b>${esc(c.home)}</b> vs <b>${esc(c.away)}</b>${c.when?` (${esc(c.when)})`:` on ${esc(c.date)}`} and open the game.${c.pdf?' The match sheet is <span class="mono">pdf.play.spordle.com/game/</span> + the number at the end of the game\'s page address (…/schedule/912048): type it here.':''}${num}</div></div>`}
 function wirePdf(root){root.querySelectorAll('.pdfnum').forEach(w=>{const q=s=>w.querySelector(s),i=q('.pdfn'),o=q('.pdfo'),cp=q('.pdfc'),p=q('.pick');
   const set=()=>{const n=(i.value.match(/\d{4,}/)||[''])[0],u=n?'https://pdf.play.spordle.com/game/'+n:'';
@@ -1289,9 +1292,12 @@ function wireVpn(root){
       const bad=()=>{clearTimeout(t);el.innerHTML=`<b style="color:var(--wa)">VPN looks off:</b> turn it on, then open the link. <a href="#" class="vpnre">Check again</a>`;const a=el.querySelector('.vpnre');if(a)a.onclick=e=>{e.preventDefault();test()}};
       im.onload=ok;im.onerror=bad;im.src=u+'?t='+Date.now()};
     test()})}
+/* OWHA hides its gamesheets: the same game on its U22 site, with OWHA's own links next to it */
+function mirrorNote(c){if(!c||!c.mirror)return '';
+  return `<div class="note">${ic('alert')}<div>${esc(c.message||'')}<div style="margin-top:8px"><span class="mu small">OWHA gamesheet link (opens OWHA's home page while OWHA hides it):</span><div class="mono small" style="word-break:break-all;margin:4px 0">${esc(c.report_url)}</div><a class="btn2" href="${esc(c.report_url)}" target="_blank" rel="noopener">${ic('ext')}Open gamesheet</a> <button class="btn2" data-copy="${esc(c.report_url)}">${ic('copy')}Copy link</button> <a class="btn2" href="${esc(c.games_url)}" target="_blank" rel="noopener">${ic('ext')}OWHA games page</a></div></div></div>`}
 function reportFacts(c){
   const ageNote=(c.reasons||[]).map(x=>(x.match(/header says ([^,;)]+), competition and game say ([^;)]+)/)||[])).find(m=>m.length);
-  return `${vpnNote(c)}${ageNote?`<div class="note" style="background:var(--wa-bg);color:var(--wa)">${ic('alert')}<span><b style="color:inherit">Header age looks wrong.</b> It says ${esc(ageNote[1])}, but the competition and this game are ${esc(ageNote[2])}. The start time matches, so check the teams on the video.</span></div>`:''}${c.via==='index'?`<div><span class="badge ok">${ic('bolt','xs')}Remembered</span> <span class="mu small">seen before, no site search needed</span></div>`:''}<div class="teams">${esc(c.home)}<span class="vs">vs</span>${esc(c.away)}</div>
+  return `${vpnNote(c)}${mirrorNote(c)}${ageNote?`<div class="note" style="background:var(--wa-bg);color:var(--wa)">${ic('alert')}<span><b style="color:inherit">Header age looks wrong.</b> It says ${esc(ageNote[1])}, but the competition and this game are ${esc(ageNote[2])}. The start time matches, so check the teams on the video.</span></div>`:''}${c.via==='index'?`<div><span class="badge ok">${ic('bolt','xs')}Remembered</span> <span class="mu small">seen before, no site search needed</span></div>`:''}<div class="teams">${esc(c.home)}<span class="vs">vs</span>${esc(c.away)}</div>
    <dl class="kv"><dt>Date</dt><dd class="mono">${esc(c.date||'')}</dd>${c.score?`<dt>Score</dt><dd class="mono">${esc(c.score)}</dd>`:''}${c.league?`<dt>League</dt><dd>${esc(c.league)}</dd>`:''}<dt>Site</dt><dd>${esc(c.site)}</dd>
    <dt>Match</dt><dd>${confBar(c.confidence)}</dd></dl>`}
 function whyHtml(c){return (c.reasons||[]).length?`<details class="why"><summary>${ic('help','xs')}Why this game</summary><ul>${c.reasons.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}

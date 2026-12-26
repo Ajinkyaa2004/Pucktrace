@@ -375,7 +375,7 @@ async def search_full(header, kb, rosters=True):
         mem = None        # the saved report is another game (a wrong save): search again
     if mem and mem["confirmed"]:
         # you saved this game's report before: answer at once
-        from .adapters.kreezee import fix_link
+        from .adapters.links import fix_link
         url = fix_link(mem["url"])            # a link saved in an older form (Kreezee game page -> its PDF sheet)
         auto = dict(verdict="found", candidates=[], adapters=[], seconds=0, fast=True, remembered=True,
                     best=dict(url=url, site=domain(url), source=mem["source"] or "saved", home=p["t1"], away=p["t2"], date=p["date"],

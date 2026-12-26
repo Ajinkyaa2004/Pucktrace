@@ -80,6 +80,20 @@ def _reader() -> sqlite3.Connection:
 _DAY_CACHE: dict = {}        # date -> (time read, games): every search reads the same few days
 
 
+_AGE_ONLY = re.compile(r"\s*(?:girls |boys )?(?:\d{1,2}\s?[UO]|U\s?\d{1,2}|20[01]\d)(?:\s*(?:AAA|AA|A|BB|B|Major|Minor|Elite|T1|Tier 1))*\s*", re.I)
+
+
+def with_club(name: str, league: str | None) -> str:
+    """In its own season a club may enter its teams as just "14U" or "9U" ("Windy City Storm - 2026/27"):
+    the season's name is the club. A league's season says nothing about the club."""
+    if not name or not _AGE_ONLY.fullmatch(name):
+        return name
+    club = re.split(r"\s+-\s+|\s*\u00bb|\s+20\d\d", league or "")[0].strip()
+    if not club or re.search(r"league|association|federation|house|tournament|cup|classic|showcase|experience|district|hockey$", club, re.I):
+        return name
+    return f"{club} {name.strip()}"
+
+
 def games_on(dates: list[str]) -> list[dict]:
     now, out, need = time.time(), [], []
     for d in dates:
@@ -93,6 +107,10 @@ def games_on(dates: list[str]) -> list[dict]:
         # search scanning the game list in a thread never holds the lock the web server waits on
         cur = _reader().execute(f"select {','.join(COLS)} from games where date in ({','.join('?' * len(need))})", need)
         rows = [dict(zip(COLS, r)) for r in cur.fetchall()]
+        from .usah import plain
+        for g in rows:                   # games stored before their USA Hockey codes were read
+            if g.get("source") in ("GameSheet", "ramp"):
+                g["home"], g["away"] = with_club(plain(g["home"]), g["league"]), with_club(plain(g["away"]), g["league"])
         by = {d: [] for d in need}
         for g in rows:
             by.setdefault(g["date"], []).append(g)

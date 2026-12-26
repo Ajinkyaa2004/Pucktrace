@@ -2,13 +2,17 @@
 
 OWHA (owha.on.ca) stopped showing its RAMP gamesheets in December 2026: every
 https://www.owha.on.ca/division/<cat>/<div>/gamesheet/<game> now sends the browser to the home page,
-for old and new games alike, while other RAMP sites (owhlu22elite.ca) still show theirs. A "Found"
-with such a link opens the OWHA home page (header 2308556, 12 Dec 2026).
+for old and new games alike. A "Found" with such a link opens the OWHA home page (header 2308556,
+12 Dec 2026).
 
-After a search, `apply` checks once (cached 30 minutes) whether the site still shows gamesheets. If
-it doesn't, each OWHA gamesheet answer becomes a note pointing at the division's games page, where
-the game is listed by its number with the score, and a "Found" becomes "Pick one". When OWHA shows
-gamesheets again, the next check finds it and the links come back by themselves.
+RAMP numbers its games once for all its sites, and OWHA's own U22 league site still shows any of
+them: https://www.owhlu22elite.ca/division/1594/14813/game/view/<game> has the score by period, the
+goals and the penalties (the analysts have used it since 12 December; checked on seven games on
+26 Dec 2026, teams, date and score all as OWHA lists them). Its page heading always says "Under 22".
+
+After a search, `apply` checks once (cached 30 minutes) whether OWHA shows gamesheets. If it
+doesn't, each OWHA answer gets that page's link, with OWHA's own links beside it. When OWHA shows
+gamesheets again, the next check finds it and its links come back by themselves.
 """
 from __future__ import annotations
 import re, time
@@ -42,16 +46,17 @@ async def owha_hidden(sample: str) -> bool:
     return hidden
 
 
+MIRROR = "https://www.owhlu22elite.ca/division/1594/14813/game/view/{gid}"
+
+
 def _rewrite(o: dict) -> bool:
     m = OWHA.match(str(o.get("url") or ""))
     if not m:
         return False
     cat, div, gid = m.groups()
-    score = f", {o['home']} {o['score'].replace('-', '–')} {o['away']}" if o.get("score") and o.get("home") and o.get("away") else ""
-    o.update(report_url=o["url"], url=f"https://www.owha.on.ca/division/{cat}/{div}/games", kind="schedule",
-             blocked="owha.on.ca", hidden=True, confidence=min(float(o.get("confidence") or 0.5), 0.5),
-             message=(f"OWHA no longer shows gamesheets to the public: the game's link opens its home page. "
-                      f"The game is #{gid} on the division's games page{score}."))
+    o.update(report_url=o["url"], games_url=f"https://www.owha.on.ca/division/{cat}/{div}/games", url=MIRROR.format(gid=gid), site="owhlu22elite.ca",
+             mirror=True, message=(f"OWHA hides its gamesheets from the public, so this opens the same game (#{gid}) on OWHA's U22 Elite site. "
+                                   "Its page heading always says Under 22."))
     return True
 
 
@@ -61,19 +66,11 @@ async def apply(result: dict) -> dict:
     owha = [o for o in objs if OWHA.match(str(o.get("url") or ""))]
     if not owha or not await owha_hidden(owha[0]["url"]):
         return result
-    best = auto.get("best")
-    best_hidden = isinstance(best, dict) and bool(OWHA.match(str(best.get("url") or "")))
     seen = set()
     for o in owha:
         if id(o) not in seen:
             seen.add(id(o))
             _rewrite(o)
-    if best_hidden and auto.get("verdict") == "found":
-        auto["verdict"] = "check"
-        cands = auto.setdefault("candidates", [])
-        if not any(c is best or c.get("report_url") == best.get("report_url") for c in cands):
-            cands.insert(0, best)
-        if result.get("outcome") == "found":
-            result["outcome"] = "check"
-        result["why"] = best["message"]
+    if (auto.get("best") or {}).get("mirror") and "owha.on.ca" in str(result.get("why") or ""):
+        result["why"] = result["why"].replace("owha.on.ca", "owhlu22elite.ca")
     return result

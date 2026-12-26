@@ -20,11 +20,17 @@ cands = [
   dict(source="blocked", adapter="blocked", site="rseqhockey.com", league="RSEQ", home="A", away="B", date="2026-11-22", kind="schedule",
        url="https://scolaire.rseqhockey.com/schedule", confidence=0.5, team_scores=[0, 0], blocked="rseq", pdf="https://pdf.play.spordle.com/game/", reasons=["y"]),
 ]
+owha = dict(g, site="owhlu22elite.ca", url="https://www.owhlu22elite.ca/division/1594/14813/game/view/2050145", mirror=True,
+            report_url="https://www.owha.on.ca/division/0/14783/gamesheet/2050145", games_url="https://www.owha.on.ca/division/0/14783/games",
+            message="OWHA hides its gamesheets from the public, so this opens the same game (#2050145) on OWHA's U22 Elite site.")
+gthl = dict(source="blocked", adapter="blocked", site="gthlcanada.com", league="GTHL", home="A", away="B", date="2026-12-14", kind="schedule", url="https://gthlcanada.com/schedule/",
+            confidence=0.5, team_scores=[0, 0], blocked="gthlcanada.com", message="GTHL game reports open only with a GTHL login.", todo="Open the schedule, set From and To to 14 Dec 2026.", reasons=["z"])
+MUST = {"owha: same game on its U22 site": ["2050145", "gamesheet/2050145", "OWHA games page", "U22 Elite"], "closed league with its own steps": ["GTHL login", "14 Dec 2026"]}
 shapes = {
  "blocked: Spordle + RSEQ number box": base(dict(verdict="check", candidates=cands, adapters=[], seconds=3)),
- "owha hidden gamesheet": base(dict(verdict="check", candidates=[dict(g, site="owha.on.ca", url="https://www.owha.on.ca/division/0/14783/games",
-      report_url="https://www.owha.on.ca/division/0/14783/gamesheet/2050145", kind="schedule", blocked="owha.on.ca", hidden=True,
-      confidence=0.5, message="OWHA no longer shows gamesheets to the public: the game is #2050145 on the division's games page.")], adapters=[], seconds=1)),
+ "owha: same game on its U22 site": base(dict(verdict="found", best=owha, candidates=[owha], adapters=[], seconds=1)),
+ "owha: two games to pick from": base(dict(verdict="check", candidates=[owha, g], adapters=[], seconds=1)),
+ "closed league with its own steps": base(dict(verdict="check", candidates=[gthl], adapters=[], seconds=1)),
  "found": base(dict(verdict="found", best=g, candidates=[g], adapters=[], seconds=2)),
  "found+gamecenter": base(dict(verdict="found", best=ht, candidates=[ht, g], adapters=[], seconds=2)),
  "check+vpn": base(dict(verdict="check", candidates=[cz, g], adapters=[], seconds=2)),
@@ -42,6 +48,9 @@ with sync_playwright() as p:
         for name, r in shapes.items():
             out = pg.evaluate("""([r,admin])=>{try{IS_ADMIN=admin}catch(e){}
               try{render(r,'[1] x');return 'ok '+document.querySelector('#out').innerText.slice(0,40).replace(/\\n/g,' ')}catch(e){return 'ERROR '+e}}""", [r, admin])
+            text = pg.evaluate("()=>document.querySelector('#out').innerText")
+            miss = [w for w in MUST.get(name, []) if w not in text]
+            out = out if not miss else "ERROR missing " + ", ".join(miss)
             RESULTS.append(out)
             print(("admin " if admin else "user  ") + name.ljust(36), out)
     print("page errors:", errs[:5]); b.close()

@@ -89,7 +89,10 @@ def score_local(cand: dict, parsed: dict, league: str, tz: str) -> dict:
     from .base import score_candidate
     p = dict(parsed)
     if parsed.get("time"):
-        p["date"] = local_date(parsed, tz)
+        # only the day to compare with: the header's date and time stay as they are, or its start
+        # time would move back a day too (a 5:40 pm game looked "24 h away from the header time",
+        # and the pair's game of the evening before looked like the right one)
+        p["local_date"] = local_date(parsed, tz)
     return score_candidate(cand, p, league)
 
 

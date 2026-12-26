@@ -792,6 +792,15 @@ def _rss_mb() -> int:
     return 0
 
 
+def _quiet_sites() -> list:
+    """League sites that used to give games and stopped (backend/sitewatch.py)."""
+    try:
+        from . import sitewatch
+        return [f"{q['site']} ({q['empty']} searches, last game found {q['last_hit']})" for q in sitewatch.quiet()]
+    except Exception:
+        return []
+
+
 @app.api_route("/api/healthz", methods=["GET", "HEAD"])   # uptime monitors check with HEAD
 def healthz():
     # open (no sign-in): only whether the published game list is loaded, no names or headers
@@ -800,7 +809,7 @@ def healthz():
                 version=(_os.environ.get("APP_VERSION") or _os.environ.get("RENDER_GIT_COMMIT", ""))[:7] or None,
                 kb_teams=len(KB.get("teams") or {}), uptime_s=int(_time.time() - _STARTED), rss_mb=_rss_mb(),
                 searches=sum(1 for v in _JOBS.values() if v["status"] == "running"), max_searches=_max_searches(), previews=SHOTS["state"], roster_links=_roster_links_stats(), roster_store=_roster_store_stats(),
-                game_list_error=gl.get("error"), sync=SYNC, backup_key=bool(_os.environ.get("KB_KEY")))
+                game_list_error=gl.get("error"), sync=SYNC, quiet_sites=_quiet_sites(), backup_key=bool(_os.environ.get("KB_KEY")))
 
 
 GAME_LIST_URL = _os.environ.get("GAME_LIST_URL", "https://github.com/Ajinkyaa2004/Hudl/releases/download/game-list/game-list.db.gz")
