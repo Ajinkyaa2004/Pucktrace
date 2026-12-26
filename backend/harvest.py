@@ -483,7 +483,46 @@ async def harvest_ayhl(log=print) -> dict:
     return dict(games=n)
 
 
-SOURCES = {"gamesheet": harvest_gamesheet, "ayhl": harvest_ayhl, "owha": harvest_owha, "poland": harvest_poland, "deb": harvest_deb, "sportsadmin": harvest_sportsadmin, "swehockey": harvest_swehockey, "timetoscore": harvest_timetoscore, "hockeytech": harvest_hockeytech}
+async def harvest_events(log=print) -> dict:
+    """Hockey Canada's events and the eSportsDesk leagues: a few pages each. In the list, they are found
+    even where the site doesn't answer the server itself."""
+    from .adapters.hockeycanada import HockeyCanada, SITE, events
+    from .adapters.esportsdesk import leagues, season
+    from .adapters.nations import english
+    today, n, read = datetime.date.today(), 0, {}
+    hc = HockeyCanada()
+    for e in events():
+        a, b = (datetime.date.fromisoformat(e[k]) for k in ("from", "to"))
+        if a - datetime.timedelta(days=14) > today:
+            continue
+        try:
+            games = await hc._games(e)
+        except Exception as x:
+            log(f"hockeycanada {e['name']}: {x}")
+            continue
+        label = f"{e['name']} {e.get('age') or ''}{' Women' if e.get('women') and 'omen' not in e['name'] else ''}".strip()
+        read[e["name"]] = gameindex.add_games([dict(
+            url=f"{SITE}{e['path'].split('/stats/')[0]}/stats/game-summary/{g['gid']}", source=hc.name, site=hc.site, gid=g["gid"], date=g["date"], time=None, start_utc=g["start_utc"],
+            home=english(g["home"], {}), away=english(g["away"], {}), league=label, status=g["status"], score=g["score"]) for g in games])
+    for lg in leagues():
+        a, b = lg.get("from") or "2026-09-01", lg.get("to") or "2027-04-30"
+        last = min(b, (today + datetime.timedelta(days=31)).isoformat())
+        months, d = [], datetime.date.fromisoformat(a[:8] + "01")
+        while d.isoformat() <= last:
+            months.append((d.year, d.month))
+            d = (d + datetime.timedelta(days=32)).replace(day=1)
+        try:
+            read[lg["name"]] = gameindex.add_games([dict(r, source="esportsdesk") for r in await season(lg, months)]) if months else 0
+        except Exception as x:
+            log(f"esportsdesk {lg['name']}: {x}")
+    n = sum(read.values())
+    from . import fetch
+    refused = {h: c for h, (c, _) in fetch._REFUSED.items() if any(x in h for x in ("hockeycanada", *[lg["site"].split("//")[-1].removeprefix("www.") for lg in leagues()]))}
+    log(f"events: {n} games {read}" + (f", refused {refused}" if refused else ""))
+    return dict(games=n, read=read, refused=refused)
+
+
+SOURCES = {"gamesheet": harvest_gamesheet, "events": harvest_events, "ayhl": harvest_ayhl, "owha": harvest_owha, "poland": harvest_poland, "deb": harvest_deb, "sportsadmin": harvest_sportsadmin, "swehockey": harvest_swehockey, "timetoscore": harvest_timetoscore, "hockeytech": harvest_hockeytech}
 
 
 async def run(names=None, log=print) -> dict:

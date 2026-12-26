@@ -213,8 +213,12 @@ async def _fetch(url, ttl, timeout, headers, sem, keep=True):
         client = _client_for_loop(timeout)
         async with sem:
             r = await client.get(url, headers=headers or {}, timeout=timeout)
+        host = httpx.URL(url).host
         if r.status_code != 200:
+            if r.status_code in (401, 403, 407, 429) or r.status_code >= 500:
+                _REFUSED[host] = (r.status_code, time.time())
             return None
+        _REFUSED.pop(host, None)
         if keep:                           # big pages a caller keeps in a slimmer form stay out of memory
             _store(("http", url), r.text)
         if ttl >= 3600:
@@ -228,6 +232,14 @@ async def _fetch(url, ttl, timeout, headers, sem, keep=True):
 
 
 _DOWN: dict[str, float] = {}
+_REFUSED: dict[str, tuple] = {}       # host -> (status, when): the last answer was a refusal
+
+
+def site_refused(site: str, since: float) -> int | None:
+    """The status a host of this site refused our last request with since `since` (403: closed to this
+    server), or None. "No games found" from such a site means nobody could look."""
+    site = site.lower().lstrip(".")
+    return next((code for h, (code, t) in _REFUSED.items() if t >= since and (h == site or h.endswith("." + site))), None)
 
 
 def site_down(site: str, since: float) -> bool:

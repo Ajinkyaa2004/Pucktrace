@@ -63,6 +63,10 @@ class ESportsDesk(Adapter):
     name = "esportsdesk"
     site = "esportsdesk.com"
 
+    @property
+    def hosts(self):
+        return tuple(lg["site"].split("//")[-1].removeprefix("www.") for lg in leagues())
+
     def wanted(self, parsed) -> list[dict]:
         c = parsed["comp"].lower()
         out = []
@@ -112,3 +116,28 @@ class ESportsDesk(Adapter):
                     score_local(cand, parsed, league, lg["tz"])
             out += [c for _, c, _ in mine if min(c["team_scores"]) >= 0.6 or (c.get("start_utc") and abs(c.get("time_diff_min", 999)) <= 20)]
         return out
+
+
+async def season(lg: dict, months: list[tuple[int, int]]) -> list[dict]:
+    """One league's games of these (year, month)s, as rows for the game list. A played game's start time
+    is only on its box score, read once and kept."""
+    sem, rows = asyncio.Semaphore(3), []
+
+    async def when(url):
+        async with sem:
+            m = WHEN.search(await get_text(url, ttl=30 * 86400, timeout=30) or "")
+        return clock24(m.group(1)) if m else None
+    games = {}
+    for y, m in months:
+        for g in parse(await get_text(f"{lg['site']}/leagues/schedules.cfm?clientid={lg['client']}&leagueid={lg['league']}&monthID={m},{y}", ttl=900, timeout=40)):
+            games[g["gid"]] = g
+    url = {gid: f"{lg['site']}/leagues/hockey_boxscores.cfm?clientID={lg['client']}&leagueID={lg['league']}&gameID={gid}" for gid in games}
+    late = [gid for gid, g in games.items() if not g["time"]]
+    for gid, t in zip(late, await asyncio.gather(*[when(url[gid]) for gid in late])):
+        games[gid]["time"] = t
+    for gid, g in games.items():
+        age = (lg.get("divisions") or {}).get(g["division"].upper()) or lg.get("age") or ""
+        rows.append(dict(url=url[gid], gid=gid, site=lg["site"].split("//")[1].removeprefix("www."), date=g["date"], time=g["time"],
+                         start_utc=local_to_utc(g["date"], g["time"], lg["tz"]), home=team(g["home"], lg), away=team(g["away"], lg), status=g["status"], score=g["score"],
+                         league=f"{lg['name']} {age}".strip() if age and age.split()[0] not in lg["name"] else lg["name"]))
+    return rows

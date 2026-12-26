@@ -66,7 +66,7 @@ jobs:
           # GameSheet's public web key (the one its site gives every browser), for its by-day game
           # list: the site itself challenges GitHub's runners, so they can't read the key from it
           GAMESHEET_FS_KEY: ${{ secrets.GAMESHEET_FS_KEY }}
-        run: python -m backend.harvest gamesheet ayhl timetoscore hockeytech deb poland sportsadmin swehockey owha
+        run: python -m backend.harvest gamesheet events ayhl timetoscore hockeytech deb poland sportsadmin swehockey owha
       - name: Export the public games table
         run: |
           python -m backend.export_games

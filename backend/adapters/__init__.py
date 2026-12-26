@@ -183,7 +183,8 @@ async def run_all(parsed: dict, tm: dict, kb: dict) -> dict:
                 if not t.result() and fetch.site_down(a.site, started):
                     results.append(dict(adapter=a.name, site=a.site, ok=False, error="not answering", candidates=[]))
                 else:
-                    results.append(dict(adapter=a.name, site=a.site, ok=True, candidates=t.result()))
+                    code = next((x for x in (fetch.site_refused(h, started) for h in (a.site, *getattr(a, "hosts", ()))) if x), None) if not t.result() else None
+                    results.append(dict(adapter=a.name, site=a.site, ok=True, candidates=t.result(), **(dict(error=f"the site answered {code}") if code else {})))
             elif t.done() and not t.cancelled() and t.exception() is not None:
                 results.append(dict(adapter=a.name, site=a.site, ok=False, error=str(t.exception())[:120], candidates=[]))
             else:
