@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from ..fetch import get_text
 from .base import Adapter, score_candidate
+from .blocked import note
 from .nations import both_national, english
 
 SITE = "https://www.hockeycanada.ca"
@@ -108,7 +109,14 @@ class HockeyCanada(Adapter):
         out = []
         for e in self.wanted(parsed):
             league = f"{e['name']} {e.get('age') or ''}".strip()
-            for g in await self._games(e):
+            games = await self._games(e)
+            if not games and not await get_text(SITE + e["path"], ttl=1800, timeout=40):
+                # the site turned this server away: the event's schedule to open
+                out.append(note(parsed, dict(site=self.site, name=league, url=SITE + e["path"] + ("?pretournament=true" if e.get("part") == "pre" else ""),
+                                             tz=e.get("tz") or "America/Edmonton", tz_name="Alberta", message="hockeycanada.ca does not answer PuckTrace's server.",
+                                             todo="Open the event's schedule, find {t1} vs {t2}{at} on {date} and press Summary.")))
+                continue
+            for g in games:
                 cand = dict(source=self.name, adapter=self.name, site=self.site, league=league, kind="protocol",
                             home=english(g["home"], parsed), away=english(g["away"], parsed), date=g["date"], start_utc=g["start_utc"],
                             score=g["score"], status=g["status"], url=f"{SITE}{e['path'].split('/stats/')[0]}/stats/game-summary/{g['gid']}")

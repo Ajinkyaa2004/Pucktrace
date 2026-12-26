@@ -215,7 +215,7 @@ async def _fetch(url, ttl, timeout, headers, sem, keep=True):
             r = await client.get(url, headers=headers or {}, timeout=timeout)
         host = httpx.URL(url).host
         if r.status_code != 200:
-            if r.status_code in (401, 403, 407, 429) or r.status_code >= 500:
+            if r.status_code in (202, 401, 403, 407, 429) or r.status_code >= 500:
                 _REFUSED[host] = (r.status_code, time.time())
             return None
         _REFUSED.pop(host, None)

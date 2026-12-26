@@ -83,16 +83,21 @@ class Blocked(Adapter):
         return league_for(parsed) is not None
 
     async def find(self, parsed, tm, kb):
-        lg = league_for(parsed)
-        date, when = local_start(parsed, lg)
-        how = (f"find {parsed['t1']} vs {parsed['t2']}" + (f" ({when})" if when else f" on {date}")
-               + " on its schedule and open the game")
-        if lg.get("pdf"):
-            how += "; its match sheet is pdf.play.spordle.com/game/ + the game number in the page address (type it below)"
-        import datetime
-        d = datetime.date.fromisoformat(date)
-        todo = lg.get("todo") and lg["todo"].format(date=f"{d.day} {d:%b %Y}", t1=parsed["t1"], t2=parsed["t2"], at=f" ({when})" if when else "")
-        why = f"{lg['message']} {todo}" if lg.get("message") else f"{lg['site']} blocks automatic reading, so PuckTrace can't see its games: {how}"
-        return [dict(source=self.name, adapter=self.name, site=lg["site"], league=lg["name"], home=parsed["t1"], away=parsed["t2"],
-                     date=date, when=when, kind="schedule", url=lg["url"], confidence=0.5, team_scores=[0.0, 0.0],
-                     blocked=lg["site"], pdf=lg.get("pdf"), message=lg.get("message"), todo=todo or None, reasons=[why])]
+        return [note(parsed, league_for(parsed))]
+
+
+def note(parsed: dict, lg: dict) -> dict:
+    """The answer for a league PuckTrace can't read: its schedule to open and what to look for there.
+    Also given by readers whose site turned this server away (esportsdesk.py, hockeycanada.py)."""
+    import datetime
+    date, when = local_start(parsed, lg)
+    how = (f"find {parsed['t1']} vs {parsed['t2']}" + (f" ({when})" if when else f" on {date}")
+           + " on its schedule and open the game")
+    if lg.get("pdf"):
+        how += "; its match sheet is pdf.play.spordle.com/game/ + the game number in the page address (type it below)"
+    d = datetime.date.fromisoformat(date)
+    todo = lg.get("todo") and lg["todo"].format(date=f"{d.day} {d:%b %Y}", t1=parsed["t1"], t2=parsed["t2"], at=f" ({when})" if when else "")
+    why = f"{lg['message']} {todo}" if lg.get("message") else f"{lg['site']} blocks automatic reading, so PuckTrace can't see its games: {how}"
+    return dict(source=Blocked.name, adapter=Blocked.name, site=lg["site"], league=lg["name"], home=parsed["t1"], away=parsed["t2"],
+                date=date, when=when, kind="schedule", url=lg["url"], confidence=0.5, team_scores=[0.0, 0.0],
+                blocked=lg["site"], pdf=lg.get("pdf"), message=lg.get("message"), todo=todo or None, reasons=[why])

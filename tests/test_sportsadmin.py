@@ -54,3 +54,16 @@ def test_harvest_puts_games_in_the_list(monkeypatch, tmp_path):
     r = asyncio.run(S.harvest(2318, 2321, keep=lambda g: kept.extend(g) or len(g)))
     assert r["tournaments"] == 1 and r["games"] == 1 and r["unread"] == 0
     assert kept[0]["start_utc"] == "2026-11-29T12:45" and kept[0]["score"] == "4-2" and kept[0]["league"].startswith("U19.1 Vest")
+
+
+def test_national_teams_read_only_national_tournaments(monkeypatch):
+    """two national teams' friendly used to read 30 club tournaments, 2-3 s each"""
+    asked = []
+
+    async def fake(url, **k):
+        asked.append(url)
+        return ""
+    monkeypatch.setattr(S, "get_text", fake)
+    p = lookup.parse_header("[1] Sweden U20 2 - 3 Canada U20 | Friendly match | 2026-12-23T02:00:00 | RL:5")
+    asyncio.run(S.SportsAdmin().find(p, {}, {}))
+    assert len(asked) <= 6

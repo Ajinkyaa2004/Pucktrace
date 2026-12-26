@@ -9,7 +9,7 @@ from .base import Adapter, score_candidate, days_apart, local_to_utc
 
 DATA = Path(__file__).resolve().parent.parent.parent / "data" / "sportsadmin_tournaments.json"
 SCHED = "https://stats.sportsadmin.dk/schedule.aspx?TournamentID={tid}"
-_SKIP = re.compile(r"\btest\b|fjernes", re.I)       # test tournaments, and "games to be removed after the split"
+_SKIP = re.compile(r"\btest|fjernes", re.I)       # test tournaments, and "games to be removed after the split"
 SHEET = "https://stats.sportsadmin.dk/gamesheet2.aspx?GameId={gid}"
 
 
@@ -69,6 +69,9 @@ class SportsAdmin(Adapter):
         # Aalborg U19 and Rungsted - Gentofte found nothing on the office PC)
         rel = relevance(parsed)
         near = sorted(near[:30], key=lambda tid: -rel(tours[tid].get("name") or ""))
+        from .nations import both_national
+        if both_national(parsed):           # Sweden U20 - Canada U20: only the national teams' tournaments
+            near = [tid for tid in near if re.search(r"nation|landshold", tours[tid].get("name") or "", re.I)]
         first = [tid for tid in near if rel(tours[tid].get("name") or "") > 0] or near[:8]
         rest = [tid for tid in near if tid not in first]
         out, sem = [], asyncio.Semaphore(3)

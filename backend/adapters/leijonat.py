@@ -55,8 +55,8 @@ class Leijonat(Adapter):
                 continue
             for g in level.get("Games", []):
                 gdate = g.get("GameDateDB") or parsed["date"]
-                home = g.get("HomeTeamTempName") or g.get("HomeTeamAbbrv") or ""
-                away = g.get("AwayTeamTempName") or g.get("AwayTeamAbbrv") or ""
+                # the U17 tournament of Dec 2026 has "XXX" for every team's name; the code beside it is right
+                home, away = (next((x.strip() for x in (g.get(f"{s}TeamTempName"), g.get(f"{s}TeamAbbrv")) if x and x.strip(" X")), "") for s in ("Home", "Away"))
                 if national:                     # 'FIN' - 'USA'
                     home, away = english(home, parsed), english(away, parsed)
                 score = f"{g.get('HomeGoals')}-{g.get('AwayGoals')}" if g.get("GameStatus") in (2, 3) else None

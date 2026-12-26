@@ -11,6 +11,7 @@ import asyncio, datetime, html, json, re
 from pathlib import Path
 from ..fetch import get_text
 from .base import Adapter, local_to_utc
+from .blocked import note
 from .na_util import clock24, local_date, score_local
 
 DATA = Path(__file__).resolve().parent.parent.parent / "data" / "esportsdesk_leagues.json"
@@ -90,10 +91,20 @@ class ESportsDesk(Adapter):
         for lg in self.wanted(parsed):
             day = local_date(parsed, lg["tz"])
             days = {day, parsed["date"]}
-            games = []
+            games, read = [], False
             for y, m in sorted({(d[:4], int(d[5:7])) for d in days}):
-                games += parse(await get_text(f"{lg['site']}/leagues/schedules.cfm?clientid={lg['client']}&leagueid={lg['league']}&monthID={m},{y}",
-                                              ttl=900, timeout=40))
+                page = f"{lg['site']}/leagues/schedules.cfm?clientid={lg['client']}&leagueid={lg['league']}&monthID={m},{y}"
+                text = await get_text(page, ttl=900, timeout=40)
+                read = read or bool(text)
+                games += parse(text)
+            if not read:
+                # the site checks every visitor's browser (AWS, answer 202) and turned this server away:
+                # its schedule for that month to open, with the game's local time
+                site = lg["site"].split("//")[1].removeprefix("www.")
+                out.append(note(parsed, dict(site=site, name=lg["name"], url=page, tz=lg["tz"], tz_name=lg["tz"].split("/")[-1],
+                                             message=f"{site} does not answer PuckTrace's server.",
+                                             todo="Open its schedule, find {t1} vs {t2}{at} on {date} and open the box score.")))
+                continue
             mine = []
             for g in games:
                 if abs((datetime.date.fromisoformat(g["date"]) - datetime.date.fromisoformat(day)).days) > 1:
@@ -117,27 +128,3 @@ class ESportsDesk(Adapter):
             out += [c for _, c, _ in mine if min(c["team_scores"]) >= 0.6 or (c.get("start_utc") and abs(c.get("time_diff_min", 999)) <= 20)]
         return out
 
-
-async def season(lg: dict, months: list[tuple[int, int]]) -> list[dict]:
-    """One league's games of these (year, month)s, as rows for the game list. A played game's start time
-    is only on its box score, read once and kept."""
-    sem, rows = asyncio.Semaphore(3), []
-
-    async def when(url):
-        async with sem:
-            m = WHEN.search(await get_text(url, ttl=30 * 86400, timeout=30) or "")
-        return clock24(m.group(1)) if m else None
-    games = {}
-    for y, m in months:
-        for g in parse(await get_text(f"{lg['site']}/leagues/schedules.cfm?clientid={lg['client']}&leagueid={lg['league']}&monthID={m},{y}", ttl=900, timeout=40)):
-            games[g["gid"]] = g
-    url = {gid: f"{lg['site']}/leagues/hockey_boxscores.cfm?clientID={lg['client']}&leagueID={lg['league']}&gameID={gid}" for gid in games}
-    late = [gid for gid, g in games.items() if not g["time"]]
-    for gid, t in zip(late, await asyncio.gather(*[when(url[gid]) for gid in late])):
-        games[gid]["time"] = t
-    for gid, g in games.items():
-        age = (lg.get("divisions") or {}).get(g["division"].upper()) or lg.get("age") or ""
-        rows.append(dict(url=url[gid], gid=gid, site=lg["site"].split("//")[1].removeprefix("www."), date=g["date"], time=g["time"],
-                         start_utc=local_to_utc(g["date"], g["time"], lg["tz"]), home=team(g["home"], lg), away=team(g["away"], lg), status=g["status"], score=g["score"],
-                         league=f"{lg['name']} {age}".strip() if age and age.split()[0] not in lg["name"] else lg["name"]))
-    return rows

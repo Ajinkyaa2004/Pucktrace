@@ -30,7 +30,8 @@ def finland(monkeypatch, header):
     async def fake(url, **k):
         assert "getlevels" not in url                       # only the day lists are asked for national teams
         day = url.split("dog=")[1][:10]
-        return [{"LevelName": lv, "Games": [{"GameID": i, "HomeTeamTempName": h, "AwayTeamTempName": a, "GameDateDB": day, "GameTime": t, "GameStatus": 3, "HomeGoals": 1, "AwayGoals": 2}]}
+        return [{"LevelName": lv, "Games": [{"GameID": i, "HomeTeamTempName": "XXX" if lv.startswith("National") else h, "HomeTeamAbbrv": h,
+                                             "AwayTeamTempName": "XXX" if lv.startswith("National") else a, "AwayTeamAbbrv": a, "GameDateDB": day, "GameTime": t, "GameStatus": 3, "HomeGoals": 1, "AwayGoals": 2}]}
                 for lv, i, h, a, t in FI.get(day, [])]
     monkeypatch.setattr(L, "get_json", fake)
     p = lookup.parse_header(header)
